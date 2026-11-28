@@ -1,0 +1,9 @@
+# Replace with real teams or usernames before the first release.
+* @OWNER
+
+# Governance and shared documentation require maintainer review.
+/AGENTS.md @OWNER
+/docs/team/ @OWNER
+/.githooks/ @OWNER
+/scripts/ @OWNER
+/.github/ @OWNER

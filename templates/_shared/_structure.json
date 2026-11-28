@@ -1,8 +1,22 @@
 {
   "framework": "shared",
-  "description": "Shared formatting, hooks, CI, dependency-update, and Docker baseline",
-  "directories": [],
+  "description": "Shared governance, docs, automation, Git hooks, CI, and Docker baseline",
+  "directories": [
+    ".githooks",
+    ".github/ISSUE_TEMPLATE",
+    ".github/workflows",
+    "docs/team/project",
+    "docs/team/conventions",
+    "docs/team/decisions",
+    "docs/team/modules",
+    "docs/team/runbooks",
+    "docs/team/solutions",
+    "docs/team/workflows",
+    "docs/team/templates",
+    "docs/local/agent-context/sessions",
+    "scripts"
+  ],
   "postInstall": ["{{pm}} install"],
   "audit": "{{pm}} audit",
-  "nextSteps": ["cd {{projectName}}", "{{pm}} run dev"]
+  "nextSteps": ["cd {{projectName}}", "bash scripts/setup.sh", "{{pm}} run dev"]
 }
