@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HealthController } from './health.controller';
@@ -28,5 +29,19 @@ describe('HealthController', () => {
     const result = await controller.check();
     expect(result.status).toBe('degraded');
     expect(result.database).toBe('down');
+  });
+
+  it('liveness does not depend on the database', () => {
+    prisma.isHealthy.mockReset();
+    expect(controller.liveness().status).toBe('ok');
+    expect(prisma.isHealthy).not.toHaveBeenCalled();
+  });
+
+  it('readiness checks the database and fails closed', async () => {
+    prisma.isHealthy.mockResolvedValue(true);
+    await expect(controller.readiness()).resolves.toMatchObject({ database: 'up' });
+
+    prisma.isHealthy.mockResolvedValue(false);
+    await expect(controller.readiness()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });

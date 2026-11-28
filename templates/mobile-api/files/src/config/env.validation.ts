@@ -3,6 +3,7 @@ import {
   IsIn,
   IsInt,
   IsString,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -37,6 +38,13 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(365)
   REFRESH_TOKEN_TTL_DAYS = 30;
+
+  @IsIn(['debug', 'verbose', 'info', 'warn', 'error', 'fatal'])
+  LOG_LEVEL = 'info';
+
+  @IsString()
+  @Matches(/^[A-Za-z-]+$/, { message: 'REQUEST_ID_HEADER must be an HTTP header name' })
+  REQUEST_ID_HEADER = 'X-Request-Id';
 }
 
 export function validateEnvironment(config: Record<string, unknown>): EnvironmentVariables {

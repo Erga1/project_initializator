@@ -6,6 +6,7 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  REQUEST_ID_HEADER: z.string().min(1).default('X-Request-Id'),
 });
 
 export type Env = z.infer<typeof environmentSchema>;

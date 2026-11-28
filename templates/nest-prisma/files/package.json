@@ -12,6 +12,7 @@
     "start:prod": "node dist/main.js",
     "dev": "nest start --watch",
     "test": "jest --runInBand",
+    "test:cov": "jest --runInBand --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "lint": "eslint .",
     "format": "prettier --write .",

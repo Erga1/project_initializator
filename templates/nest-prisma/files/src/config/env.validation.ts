@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsIn, IsNumber, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsIn, IsNumber, IsString, Matches, Max, Min, validateSync } from 'class-validator';
 
 export class EnvironmentVariables {
   @IsIn(['development', 'test', 'production'])
@@ -15,6 +15,13 @@ export class EnvironmentVariables {
 
   @IsString()
   CORS_ORIGIN = 'http://localhost:5173';
+
+  @IsIn(['debug', 'verbose', 'info', 'warn', 'error', 'fatal'])
+  LOG_LEVEL = 'info';
+
+  @IsString()
+  @Matches(/^[A-Za-z-]+$/, { message: 'REQUEST_ID_HEADER must be an HTTP header name' })
+  REQUEST_ID_HEADER = 'X-Request-Id';
 }
 
 export function validateEnvironment(config: Record<string, unknown>): EnvironmentVariables {

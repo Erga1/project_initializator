@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { requestContextMiddleware } from '../src/common/middleware/request-context.middleware';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('Application (e2e)', () => {
@@ -29,6 +31,8 @@ describe('Application (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
+    app.use(requestContextMiddleware);
+    app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
     await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer();
@@ -47,6 +51,35 @@ describe('Application (e2e)', () => {
     const body = (await response.json()) as { status: string; database: string };
     expect(body.status).toBe('ok');
     expect(body.database).toBe('up');
+  });
+
+  it('exposes unversioned liveness and readiness probes', async () => {
+    for (const probe of ['live', 'ready']) {
+      const response = await fetch(`${baseUrl}/health/${probe}`);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { status: string };
+      expect(body.status).toBe('ok');
+    }
+  });
+
+  it('echoes a caller-provided request ID on errors', async () => {
+    const response = await fetch(`${baseUrl}/missing`, {
+      headers: { 'X-Request-Id': 'trace-123' },
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get('x-request-id')).toBe('trace-123');
+    const body = (await response.json()) as {
+      code: string;
+      requestId: string;
+      status: number;
+      timestamp: string;
+    };
+    expect(body).toMatchObject({
+      code: 'NOT_FOUND',
+      requestId: 'trace-123',
+      status: 404,
+    });
+    expect(body.timestamp).toBeDefined();
   });
 
   it('exposes versioned users routes', async () => {

@@ -1,0 +1,301 @@
+openapi: 3.1.0
+info:
+  title: "{{projectName}} API"
+  version: 0.1.0
+  description: |
+    NestJS + Prisma REST API contract. Health probes are unversioned at `/health`;
+    domain routes are served under `/api/v1`. Every response includes `X-Request-Id`,
+    which is also present as `requestId` in error bodies.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: health
+  - name: users
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Overall status including database connectivity
+      responses:
+        "200":
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health/live:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Process liveness probe (no database access)
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessStatus"
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness probe; verifies the database with SELECT 1
+      responses:
+        "200":
+          description: Database is reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/users:
+    post:
+      tags: [users]
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserDto"
+      responses:
+        "201":
+          description: User created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [users]
+      operationId: listUsers
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Paginated users.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPage"
+  /api/v1/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [users]
+      operationId: getUser
+      responses:
+        "200":
+          description: User found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      tags: [users]
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserDto"
+      responses:
+        "200":
+          description: User updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      responses:
+        "200":
+          description: User deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Available for services that add auth; this template does not enforce it.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Caller-supplied correlation ID; echoed on every response.
+      schema:
+        type: string
+        maxLength: 128
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  schemas:
+    ErrorResponse:
+      type: object
+      description: RFC 7807-style envelope shared by every error response.
+      required: [type, title, status, code, message, requestId, timestamp]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          examples: ["VALIDATION_ERROR", "NOT_FOUND", "SERVICE_UNAVAILABLE"]
+        message:
+          type: string
+        requestId:
+          type: string
+          description: Correlates the response with structured JSON logs.
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          description: Optional structured details (for example, validation messages).
+          oneOf:
+            - type: object
+            - type: array
+              items: {}
+    HealthStatus:
+      type: object
+      required: [status, database, uptimeSeconds, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        database:
+          type: string
+          enum: [up, down]
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+    LivenessStatus:
+      type: object
+      required: [status, uptimeSeconds, timestamp]
+      properties:
+        status:
+          type: string
+          const: ok
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+    ReadinessStatus:
+      allOf:
+        - $ref: "#/components/schemas/HealthStatus"
+        - type: object
+          properties:
+            database:
+              const: up
+    CreateUserDto:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+    UpdateUserDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        name:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    UserPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+  responses:
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFoundError:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ServiceUnavailable:
+      description: A required dependency (database) is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

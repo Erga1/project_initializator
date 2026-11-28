@@ -4,3 +4,5 @@ import { healthController } from './health.controller.js';
 export const healthRouter = Router();
 
 healthRouter.get('/', healthController.status);
+healthRouter.get('/live', healthController.liveness);
+healthRouter.get('/ready', healthController.readiness);

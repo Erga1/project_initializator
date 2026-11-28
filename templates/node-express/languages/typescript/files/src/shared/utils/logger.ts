@@ -1,11 +1,18 @@
 import { env } from '../../config/env.js';
+import { getRequestId } from './requestContext.js';
 
 type Level = 'debug' | 'info' | 'warn' | 'error';
 const LEVELS: Level[] = ['debug', 'info', 'warn', 'error'];
 
 function emit(level: Level, message: string, metadata: Record<string, unknown>): void {
   if (LEVELS.indexOf(level) < LEVELS.indexOf(env.LOG_LEVEL)) return;
-  const line = JSON.stringify({ level, message, time: new Date().toISOString(), ...metadata });
+  const line = JSON.stringify({
+    level,
+    message,
+    time: new Date().toISOString(),
+    requestId: getRequestId() ?? undefined,
+    ...metadata,
+  });
   if (level === 'error') console.error(line);
   else console.log(line);
 }

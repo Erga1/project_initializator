@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
+import { requestContext } from './middleware/requestContext.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -25,6 +26,7 @@ export function createApp() {
       legacyHeaders: false,
     }),
   );
+  app.use(requestContext);
   app.use(requestLogger);
 
   app.use('/health', healthRouter);

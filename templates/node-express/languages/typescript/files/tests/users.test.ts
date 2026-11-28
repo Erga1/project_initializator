@@ -43,8 +43,9 @@ test('POST /users rejects invalid input with a validation error', async () => {
     body: JSON.stringify({ name: '', email: 'not-an-email' }),
   });
   assert.equal(response.status, 400);
-  const body = (await response.json()) as { error: { code: string } };
-  assert.equal(body.error.code, 'VALIDATION_ERROR');
+  const body = (await response.json()) as { code: string; details: unknown[] };
+  assert.equal(body.code, 'VALIDATION_ERROR');
+  assert.ok(Array.isArray(body.details));
 });
 
 test('GET /users/:id returns 404 for unknown users', async () => {

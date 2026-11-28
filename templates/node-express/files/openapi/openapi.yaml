@@ -1,0 +1,244 @@
+openapi: 3.1.0
+info:
+  title: "{{projectName}} API"
+  version: 0.1.0
+  description: |
+    Contract for the Express starter API. Health probes are unauthenticated; `/users`
+    endpoints are documented without security because authentication is not enabled in
+    this template. The `bearerAuth` scheme is ready for a future auth layer.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: health
+    description: Liveness and readiness probes used by containers and orchestrators.
+  - name: users
+    description: Example domain resource backed by the in-memory repository.
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Overall service status
+      security: []
+      responses:
+        "200":
+          description: Service is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health/live:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Liveness probe — the process is running
+      security: []
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessStatus"
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness probe — dependencies required to serve traffic are available
+      security: []
+      responses:
+        "200":
+          description: Service is ready to accept traffic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+        "503":
+          description: A required dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /users:
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Create a user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: User created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /users/{id}:
+    get:
+      tags: [users]
+      operationId: getUserById
+      summary: Read a user by ID
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: User found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Reserved for a future authentication layer (not enforced by this template).
+  schemas:
+    ErrorResponse:
+      type: object
+      description: |
+        RFC 7807-style error envelope. `code` is a stable machine-readable value;
+        `details` carries field-level validation issues when present.
+      required: [type, title, status, code, message, requestId, timestamp]
+      properties:
+        type:
+          type: string
+          format: uri
+          examples: ["urn:api:error:NOT_FOUND"]
+        title:
+          type: string
+          examples: ["Not Found"]
+        status:
+          type: integer
+          examples: [404]
+        code:
+          type: string
+          examples: ["NOT_FOUND"]
+        message:
+          type: string
+        requestId:
+          type: string
+          description: Value of the `X-Request-Id` correlation header echoed on every response.
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          description: Optional structured error details (for example, validation issues).
+          oneOf:
+            - type: object
+            - type: array
+              items: {}
+    HealthStatus:
+      type: object
+      required: [status, uptimeSeconds, timestamp]
+      properties:
+        status:
+          type: string
+          const: ok
+        uptimeSeconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+    LivenessStatus:
+      type: object
+      required: [status, timestamp]
+      properties:
+        status:
+          type: string
+          const: ok
+        timestamp:
+          type: string
+          format: date-time
+    ReadinessStatus:
+      type: object
+      required: [status, checks, timestamp]
+      properties:
+        status:
+          type: string
+          const: ok
+        checks:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+              uptimeSeconds:
+                type: integer
+        timestamp:
+          type: string
+          format: date-time
+    CreateUserRequest:
+      type: object
+      required: [name, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+  responses:
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            type: "urn:api:error:VALIDATION_ERROR"
+            title: Bad Request
+            status: 400
+            code: VALIDATION_ERROR
+            message: Request validation failed
+            requestId: 0c6d0c4f-9c9c-4d0a-9a06-9b28f0d1f0d3
+            timestamp: "2026-01-01T00:00:00.000Z"
+            details:
+              - path: body.email
+                message: Invalid email
+    NotFoundError:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    RateLimited:
+      description: Too many requests.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

@@ -2,9 +2,10 @@
   "framework": "Express",
   "projectType": "backend",
   "languages": ["JavaScript", "TypeScript"],
-  "description": "Layered Express REST API with validated config, domain modules, tests, hooks, and CI",
+  "description": "Layered Express REST API with OpenAPI 3.1 contract, structured logs, probes, graceful shutdown, hardened Docker, tests, hooks, and CI",
   "extends": "_shared",
   "directories": [
+    "openapi",
     "src/config",
     "src/middleware",
     "src/modules/health",

@@ -2,6 +2,7 @@ import { INestApplication, RequestMethod, ValidationPipe, VersioningType } from 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { requestContextMiddleware } from '../src/common/middleware/request-context.middleware';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('Mobile API (e2e)', () => {
@@ -37,6 +38,7 @@ describe('Mobile API (e2e)', () => {
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
     );
+    app.use(requestContextMiddleware);
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
     await app.listen(0, '127.0.0.1');
@@ -56,6 +58,35 @@ describe('Mobile API (e2e)', () => {
     expect(body.status).toBe('ok');
   });
 
+  it('exposes liveness and readiness probes', async () => {
+    for (const probe of ['live', 'ready']) {
+      const response = await fetch(`${baseUrl}/health/${probe}`);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { status: string };
+      expect(body.status).toBe('ok');
+    }
+  });
+
+  it('echoes the correlation ID in structured error responses', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/users/me`, {
+      headers: { 'X-Request-Id': 'trace-mobile-123' },
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get('x-request-id')).toBe('trace-mobile-123');
+    const body = (await response.json()) as {
+      code: string;
+      requestId: string;
+      status: number;
+      timestamp: string;
+    };
+    expect(body).toMatchObject({
+      code: 'UNAUTHORIZED',
+      requestId: 'trace-mobile-123',
+      status: 401,
+    });
+    expect(body.timestamp).toBeDefined();
+  });
+
   it('protects versioned profile routes', async () => {
     const response = await fetch(`${baseUrl}/api/v1/users/me`);
     expect(response.status).toBe(401);
@@ -68,5 +99,8 @@ describe('Mobile API (e2e)', () => {
       body: JSON.stringify({ email: 'bad', password: 'short' }),
     });
     expect(response.status).toBe(400);
+    const body = (await response.json()) as { code: string; details: unknown };
+    expect(body.code).toBe('VALIDATION_ERROR');
+    expect(body.details).toBeDefined();
   });
 });

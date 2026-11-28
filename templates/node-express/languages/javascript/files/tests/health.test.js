@@ -21,10 +21,31 @@ test('GET /health reports service status', async () => {
   const body = await response.json();
   assert.equal(body.status, 'ok');
   assert.ok(typeof body.uptimeSeconds === 'number');
+  assert.match(response.headers.get('x-request-id') ?? '', /^[0-9a-f-]{36}$/);
 });
 
-test('unknown routes return a structured 404', async () => {
-  const response = await fetch(`${baseUrl}/missing`);
+test('GET /health/live and /health/ready expose probes', async () => {
+  const live = await fetch(`${baseUrl}/health/live`);
+  assert.equal(live.status, 200);
+  assert.equal((await live.json()).status, 'ok');
+
+  const ready = await fetch(`${baseUrl}/health/ready`);
+  assert.equal(ready.status, 200);
+  const body = await ready.json();
+  assert.equal(body.status, 'ok');
+  assert.equal(body.checks.process.status, 'up');
+});
+
+test('incoming X-Request-Id is propagated to the response and error envelope', async () => {
+  const response = await fetch(`${baseUrl}/missing`, {
+    headers: { 'X-Request-Id': 'trace-123' },
+  });
   assert.equal(response.status, 404);
-  assert.equal((await response.json()).error.code, 'NOT_FOUND');
+  assert.equal(response.headers.get('x-request-id'), 'trace-123');
+  const body = await response.json();
+  assert.equal(body.code, 'NOT_FOUND');
+  assert.equal(body.requestId, 'trace-123');
+  assert.equal(body.status, 404);
+  assert.ok(body.timestamp);
+  assert.ok(body.type.startsWith('urn:api:error:'));
 });
