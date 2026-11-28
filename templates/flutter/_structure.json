@@ -36,7 +36,9 @@
   "bootstrap": [
     "flutter create --project-name {{dartName}} --org com.example --platforms=android,ios ."
   ],
+  "inheritPostInstall": false,
   "postInstall": ["flutter pub add dio", "flutter pub get"],
+  "audit": null,
   "nextSteps": [
     "cd {{projectName}}",
     "flutter run",

@@ -208,7 +208,10 @@ function loadConfig(name, seen = new Set()) {
     exclude: [...new Set([...(parent.exclude || []), ...(config.exclude || [])])],
     bootstrap: [...asCommandArray(parent.bootstrap), ...asCommandArray(config.bootstrap)],
     directories: [...new Set([...(parent.directories || []), ...(config.directories || [])])],
-    postInstall: [...asCommandArray(parent.postInstall), ...asCommandArray(config.postInstall)],
+    postInstall: [
+      ...(config.inheritPostInstall === false ? [] : asCommandArray(parent.postInstall)),
+      ...asCommandArray(config.postInstall),
+    ],
     nextSteps:
       config.nextSteps === undefined ? parent.nextSteps || [] : asCommandArray(config.nextSteps),
     audit: config.audit === undefined ? parent.audit : config.audit,
@@ -347,8 +350,10 @@ function copyRecursive(source, destination, variables) {
       fs.copyFileSync(sourcePath, destinationPath);
     }
 
-    if (destinationPath.includes(`${path.sep}.husky${path.sep}`)) {
-      fs.chmodSync(destinationPath, 0o755);
+    // Preserve executable bits so Git hooks and shell scripts work after generation.
+    const sourceMode = fs.statSync(sourcePath).mode;
+    if ((sourceMode & 0o111) !== 0) {
+      fs.chmodSync(destinationPath, sourceMode & 0o777);
     }
   }
 }
