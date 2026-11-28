@@ -1,14 +1,27 @@
-import { Counter } from '@/components/counter';
+import Link from 'next/link';
+import { ExampleList } from '../features/example/components/example-list';
+import { env } from '../lib/env';
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <main>
-      <p className="eyebrow">React + Next.js + TypeScript</p>
-      <h1>{'{{projectName}}'}</h1>
-      <p>
-        Your project is ready. Edit <code>src/app/page.tsx</code> to get started.
-      </p>
-      <Counter />
-    </main>
+    <div className="route-group">
+      <section className="hero">
+        <p className="eyebrow">Next.js App Router · TypeScript</p>
+        <h1>{env.appName}</h1>
+        <p>
+          A production-shaped starting point: validated configuration, feature-scoped code, a health
+          endpoint, and tests you can extend.
+        </p>
+        <div className="hero-actions">
+          <Link className="ui-button ui-button--primary" href="/about">
+            About this project
+          </Link>
+          <Link className="ui-button ui-button--secondary" href="/dashboard">
+            Open dashboard
+          </Link>
+        </div>
+      </section>
+      <ExampleList />
+    </div>
   );
 }

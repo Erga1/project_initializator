@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
+    "baseUrl": ".",
     "paths": { "@/*": ["./src/*"] }
-  }
+  },
+  "include": ["src/**/*", "tests/**/*", "next-env.d.ts"],
+  "exclude": ["node_modules", ".next"]
 }

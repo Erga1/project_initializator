@@ -2,6 +2,7 @@
   "name": "{{projectName}}",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=20.9"
   },
@@ -12,11 +13,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:staged": "lint-staged",
+    "test": "node --test tests/unit/env.test.js tests/unit/utils.test.js tests/unit/api-client.test.js tests/integration/health.test.js",
     "prepare": "node scripts/setup-hooks.cjs"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx,mjs,json,css,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
     "next": "^16.4.0",
@@ -26,8 +24,6 @@
   "devDependencies": {
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.4.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^15.4.3",
     "prettier": "^3.5.3"
   }
 }

@@ -2,8 +2,28 @@
   "framework": "React + Next.js",
   "projectType": "frontend",
   "languages": ["TypeScript", "JavaScript"],
-  "description": "Next.js App Router with server rendering, security headers, and standalone Docker image",
+  "description": "App Router full-stack web app with layered features, validated config, tests, security headers, and standalone Docker image",
   "extends": "_shared",
-  "directories": ["src/app", "src/components", "public"],
-  "nextSteps": ["cd {{projectName}}", "cp .env.example .env.local", "{{pm}} run dev"]
+  "directories": [
+    "public",
+    "src/app/(marketing)/about",
+    "src/app/(dashboard)/dashboard",
+    "src/app/api/health",
+    "src/components/ui",
+    "src/components/layout",
+    "src/features/example/components",
+    "src/features/example/hooks",
+    "src/features/example/services",
+    "src/features/example/types",
+    "src/lib",
+    "src/types",
+    "tests/unit",
+    "tests/integration"
+  ],
+  "nextSteps": [
+    "cd {{projectName}}",
+    "cp .env.example .env.local",
+    "bash scripts/setup.sh",
+    "{{pm}} run dev"
+  ]
 }

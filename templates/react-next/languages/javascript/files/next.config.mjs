@@ -9,6 +9,7 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  reactStrictMode: true,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

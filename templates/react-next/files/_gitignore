@@ -12,5 +12,11 @@ coverage/
 next-env.d.ts
 .vercel
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/
+
+# Local-only documentation and agent session state.
+docs/local/*
+!docs/local/README.md
+!docs/local/.gitkeep
