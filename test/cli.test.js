@@ -15,6 +15,7 @@ const {
   missingRequirements,
   parseArgs,
   resolveLanguage,
+  validateTemplateLanguage,
 } = require('../bin/index.js');
 
 const cli = path.resolve(__dirname, '..', 'bin', 'index.js');
@@ -24,19 +25,28 @@ after(() => {
   fs.rmSync(temporaryRoot, { recursive: true, force: true });
 });
 
-function generate(template, language, pm = 'pnpm') {
+const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+
+function generate(template, language, pm = 'pnpm', options = {}) {
   const cwd = fs.mkdtempSync(path.join(temporaryRoot, `${template}-`));
-  const projectName = `sample-${template}`;
-  const destination = generateProject({
-    template,
-    projectName,
-    pm,
-    language,
-    git: false,
-    install: false,
-    cwd,
-  });
-  return { destination, projectName };
+  const projectName = options.projectName || `sample-${template}`;
+  const originalLog = console.log;
+  let destination;
+  try {
+    console.log = () => {};
+    destination = generateProject({
+      template,
+      projectName,
+      pm,
+      language,
+      git: options.git ?? false,
+      install: false,
+      cwd,
+    });
+  } finally {
+    console.log = originalLog;
+  }
+  return { destination, projectName, cwd };
 }
 
 function readJson(file) {
@@ -259,6 +269,22 @@ test('package manager detection uses the launching user agent', () => {
   assert.equal(detectPackageManager({}), 'npm');
 });
 
+test('all source CI workflows enforce identical governance gates', () => {
+  assert.equal(sourceCiWorkflows.length, 5);
+  for (const file of sourceCiWorkflows) {
+    const label = path.relative(path.join(__dirname, '..'), file);
+    assertGovernanceGates(fs.readFileSync(file, 'utf8'), label);
+  }
+});
+
+test('security workflow adapts to Node, Dart, and missing lockfiles', () => {
+  const security = fs.readFileSync(
+    path.join(__dirname, '..', 'templates/_shared/files/.github/workflows/security.yml'),
+    'utf8',
+  );
+  assertSecurityAdaptability(security, 'shared security.yml');
+});
+
 test('template discovery lists every template with its supported languages', () => {
   const templates = listTemplates();
   assert.deepEqual(
@@ -281,8 +307,10 @@ test('React is not tied to a single bundler: both Vite and Next.js are offered',
   assert.deepEqual(react.map((t) => t.name).sort(), ['react-next', 'react-vite']);
 });
 
-test('task.md is not present in the CLI root or shipped in generated projects', () => {
-  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'task.md')));
+test('task.md is excluded from the CLI package and generated projects', () => {
+  const packageJson = readJson(path.join(__dirname, '..', 'package.json'));
+  assert.ok(Array.isArray(packageJson.files));
+  assert.equal(packageJson.files.includes('task.md'), false);
   for (const [template, language] of combinations) {
     const { destination } = generate(template, language);
     assert.ok(!fs.existsSync(path.join(destination, 'task.md')), template);
@@ -365,6 +393,9 @@ test('missingRequirements reports absent tools with hints', () => {
 const combinations = listTemplates().flatMap((template) =>
   template.languages.map((language) => [template.name, language]),
 );
+const managerMatrix = combinations.flatMap(([template, language]) =>
+  PACKAGE_MANAGERS.map((pm) => [template, language, pm]),
+);
 
 function assertExecutable(file) {
   assert.ok(fs.statSync(file).mode & 0o111, `${file} must be executable`);
@@ -377,6 +408,117 @@ function assertPosixScript(file) {
     '#!/bin/sh',
     `${file} must use /bin/sh`,
   );
+  execFileSync('sh', ['-n', file], { stdio: 'pipe' });
+}
+
+const sourceCiWorkflows = ['_shared', 'expo', 'flutter', 'mobile-api', 'nest-prisma'].map((name) =>
+  path.join(__dirname, '..', 'templates', name, 'files', '.github', 'workflows', 'ci.yml'),
+);
+
+function assertGovernanceGates(ci, label) {
+  assert.match(ci, /^on:\s*$/m, `${label}: missing workflow triggers`);
+  assert.match(ci, /^\s+push:\s*$/m, `${label}: missing push trigger`);
+  assert.match(ci, /^\s+pull_request:\s*$/m, `${label}: missing pull_request trigger`);
+  assert.match(ci, /^\s+governance:/m, `${label}: missing governance job`);
+  assert.match(ci, /STRICT=1 sh scripts\/validate-docs\.sh/, `${label}: missing strict docs gate`);
+  assert.match(ci, /sh scripts\/check-commit-msg\.sh/, `${label}: missing PR title gate script`);
+  assert.match(
+    ci,
+    /\$\{\{\s*github\.event\.pull_request\.title\s*\}\}/,
+    `${label}: PR title not passed to the gate`,
+  );
+  assert.match(
+    ci,
+    /github\.event_name == 'pull_request'/,
+    `${label}: PR title gate is not event-scoped`,
+  );
+  assert.match(
+    ci,
+    /MAIN=1 STRICT=1 sh scripts\/validate-docs\.sh/,
+    `${label}: missing MAIN session-handoff gate`,
+  );
+  assert.match(
+    ci,
+    /github\.ref == 'refs\/heads\/main'/,
+    `${label}: MAIN gate is not restricted to main pushes`,
+  );
+}
+
+function assertSecurityAdaptability(security, label) {
+  assert.match(security, /hashFiles\('package\.json'\) != ''/, `${label}: missing Node guard`);
+  assert.match(security, /hashFiles\('pubspec\.yaml'\) != ''/, `${label}: missing Dart guard`);
+  for (const lockfile of ['pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock']) {
+    assert.ok(security.includes(lockfile), `${label}: missing ${lockfile} detection`);
+  }
+  for (const pm of PACKAGE_MANAGERS) {
+    assert.match(security, new RegExp(`\\b${pm} audit\\b`), `${label}: missing ${pm} audit`);
+    assert.match(
+      security,
+      new RegExp(`No lockfile found; skipping ${pm} audit`),
+      `${label}: missing ${pm} lockfile fallback`,
+    );
+  }
+  assert.match(security, /dart pub audit/, `${label}: missing dart pub audit`);
+  assert.match(security, /flutter pub outdated/, `${label}: missing Flutter dependency check`);
+  assert.match(
+    security,
+    /if: hashFiles\('package\.json'\) != ''\s*\n\s*uses: github\/codeql-action\/init@v3/,
+    `${label}: CodeQL must be skipped for Dart-only projects`,
+  );
+}
+
+function assertNoUnreplacedPlaceholders(destination, label) {
+  for (const file of walk(destination)) {
+    const relative = path.relative(destination, file);
+    const content = fs.readFileSync(file, 'utf8');
+    assert.doesNotMatch(
+      content,
+      /\{\{\s*(?:pm|projectName|dartName|identifier|language\w*)\s*\}\}/,
+      `${label}: unreplaced placeholder in ${relative}`,
+    );
+  }
+}
+
+function assertPackageManagerAwareness(destination, pm, label, isDart = false) {
+  const ci = fs.readFileSync(path.join(destination, '.github/workflows/ci.yml'), 'utf8');
+  const security = fs.readFileSync(path.join(destination, '.github/workflows/security.yml'), 'utf8');
+  const preCommit = fs.readFileSync(path.join(destination, '.githooks/pre-commit'), 'utf8');
+
+  const detectionFiles = isDart
+    ? [['pre-commit', preCommit]]
+    : [
+        ['ci.yml', ci],
+        ['security.yml', security],
+        ['pre-commit', preCommit],
+      ];
+  for (const [name, content] of detectionFiles) {
+    assert.ok(content.includes('pnpm-lock.yaml'), `${label}: ${name} cannot detect pnpm`);
+    assert.ok(content.includes('yarn.lock'), `${label}: ${name} cannot detect yarn`);
+    assert.ok(content.includes('bun.lockb'), `${label}: ${name} cannot detect bun`);
+  }
+  assert.match(preCommit, /"\$PM" run lint/, `${label}: pre-commit does not use the detected PM`);
+
+  if (isDart) {
+    assert.ok(!fs.existsSync(path.join(destination, 'package.json')));
+    assert.ok(fs.existsSync(path.join(destination, 'lib/main.dart')));
+    assert.match(preCommit, /dart format --output=none --set-exit-if-changed \./);
+    assert.match(preCommit, /flutter analyze/);
+  } else {
+    assert.ok(fs.existsSync(path.join(destination, 'package.json')));
+    const readme = fs.readFileSync(path.join(destination, 'README.md'), 'utf8');
+    assert.match(
+      readme,
+      new RegExp(`\\b${pm} (?:install|run)\\b`),
+      `${label}: README does not use ${pm}`,
+    );
+    assert.doesNotMatch(
+      ci,
+      /npm run (?:lint|typecheck|test)/,
+      `${label}: CI hardcodes npm run commands`,
+    );
+  }
+
+  assertNoUnreplacedPlaceholders(destination, label);
 }
 
 function assertValidManifests(destination, files) {
@@ -405,7 +547,10 @@ function assertValidManifests(destination, files) {
   assert.match(ci, /STRICT=1.*validate-docs\.sh/);
   assert.match(ci, /check-commit-msg\.sh/);
   assert.match(ci, /^  [a-z][a-z-]*:/m);
-  assert.match(ci, /npm (test|run test:cov)|flutter test/);
+  assert.match(
+    ci,
+    /\$\{\{\s*env\.PM\s*\}\} run test|"\$PM" run test|npm test|flutter test/,
+  );
 
   const security = fs.readFileSync(path.join(destination, '.github/workflows/security.yml'), 'utf8');
   assert.match(security, /codeql-action\/init/);
@@ -526,6 +671,26 @@ for (const [template, language] of combinations) {
     assert.equal(fs.existsSync(path.join(destination, '.dockerignore')), template !== 'expo');
   });
 }
+
+test('every template, language, and package manager combination is scaffolded with matching automation', () => {
+  assert.equal(managerMatrix.length, 44);
+  for (const [template, language, pm] of managerMatrix) {
+    const label = `${template}/${language}/${pm}`;
+    const isDart = language === 'Dart';
+    const { destination } = generate(template, language, pm);
+    const expectedManifest = isDart ? 'lib/main.dart' : 'package.json';
+    assert.ok(fs.existsSync(path.join(destination, expectedManifest)), `${label}: missing manifest`);
+    assertGovernanceGates(
+      fs.readFileSync(path.join(destination, '.github/workflows/ci.yml'), 'utf8'),
+      label,
+    );
+    assertSecurityAdaptability(
+      fs.readFileSync(path.join(destination, '.github/workflows/security.yml'), 'utf8'),
+      label,
+    );
+    assertPackageManagerAwareness(destination, pm, label, isDart);
+  }
+});
 
 test('no generated file keeps an unreplaced placeholder', () => {
   for (const [template, language] of combinations) {
@@ -648,6 +813,81 @@ test('CLI lists templates with languages and rejects missing arguments without h
     () => execFileSync(process.execPath, [cli, '-y'], { encoding: 'utf8', stdio: 'pipe' }),
     /Command failed/,
   );
+});
+
+test('CLI rejects incompatible template and language pairs before scaffolding', () => {
+  assert.throws(
+    () => validateTemplateLanguage('flutter', 'typescript'),
+    /does not support 'typescript'.+Supported language\(s\): Dart/,
+  );
+  assert.throws(
+    () => validateTemplateLanguage('nest-prisma', 'javascript'),
+    /does not support 'javascript'.+Supported language\(s\): TypeScript/,
+  );
+
+  const cwd = fs.mkdtempSync(path.join(temporaryRoot, 'invalid-lang-'));
+  const projectName = 'should-not-exist';
+  let failure;
+  try {
+    execFileSync(
+      process.execPath,
+      [cli, 'flutter', projectName, '--lang', 'ts', '-y', '--no-install', '--no-git'],
+      { cwd, encoding: 'utf8', stdio: 'pipe' },
+    );
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, 'incompatible --template/--lang combination must fail');
+  assert.match(String(failure.stderr), /does not support 'typescript'/);
+  assert.match(String(failure.stderr), /Supported language\(s\): Dart/);
+  assert.ok(!fs.existsSync(path.join(cwd, projectName)), 'no project may be created on failure');
+});
+
+test('generated governance scripts run cleanly under POSIX sh', () => {
+  const { destination } = generate('node-express', 'ts', 'npm', {
+    git: true,
+    projectName: 'runtime-check',
+  });
+
+  execFileSync('sh', ['scripts/validate-docs.sh'], {
+    cwd: destination,
+    env: { ...process.env, STRICT: '1' },
+    stdio: 'pipe',
+  });
+  execFileSync('sh', ['scripts/check-docs.sh'], { cwd: destination, stdio: 'pipe' });
+  execFileSync('sh', ['scripts/validate-docs.sh'], {
+    cwd: destination,
+    env: { ...process.env, MAIN: '1', STRICT: '1' },
+    stdio: 'pipe',
+  });
+
+  const resume = execFileSync('sh', ['scripts/resume.sh'], {
+    cwd: destination,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  for (const heading of [
+    '== Branch ==',
+    '== Working tree status ==',
+    '== Last 10 commits ==',
+    '== Diff vs main ==',
+  ]) {
+    assert.ok(resume.includes(heading), heading);
+  }
+
+  const messageFile = path.join(destination, '.git', 'COMMIT_EDITMSG');
+  fs.writeFileSync(messageFile, 'feat(ci): enforce governance gates\n');
+  execFileSync('sh', ['scripts/check-commit-msg.sh'], { cwd: destination, stdio: 'pipe' });
+
+  fs.writeFileSync(messageFile, 'not a conventional commit\n');
+  let failure;
+  try {
+    execFileSync('sh', ['scripts/check-commit-msg.sh'], { cwd: destination, stdio: 'pipe' });
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, 'invalid commit message must be rejected');
+  assert.match(String(failure.stderr), /Invalid commit message/);
 });
 
 test('unsafe project names, unknown templates, and missing tools are rejected', () => {
