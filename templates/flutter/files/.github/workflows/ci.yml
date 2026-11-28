@@ -17,8 +17,18 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Validate documentation (strict)
+        run: STRICT=1 ./scripts/validate-docs.sh
+      - name: Validate pull request title as a Conventional Commit
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          title_file="$(mktemp)"
+          printf '%s\n' "$PR_TITLE" > "$title_file"
+          sh scripts/check-commit-msg.sh "$title_file"
+          rm -f "$title_file"
       - run: flutter pub get
-      - run: bash scripts/validate-docs.sh
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test

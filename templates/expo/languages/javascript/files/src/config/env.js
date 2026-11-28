@@ -1,9 +1,21 @@
 export const DEFAULT_API_URL = 'https://api.example.com';
+export const DEFAULT_APP_ENV = 'development';
+const APP_STAGES = ['development', 'staging', 'production'];
+
+export function normalizeAppEnv(value) {
+  const normalized = (value ?? '').trim().toLowerCase();
+  if (!normalized) return DEFAULT_APP_ENV;
+  if (APP_STAGES.includes(normalized)) return normalized;
+  throw new Error(
+    `EXPO_PUBLIC_APP_ENV must be one of: ${APP_STAGES.join(', ')}. Received "${value}".`,
+  );
+}
 
 export function validateEnv(
   source = {
     EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
     EXPO_PUBLIC_APP_NAME: process.env.EXPO_PUBLIC_APP_NAME,
+    EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
   },
 ) {
   const rawUrl = (source.EXPO_PUBLIC_API_URL ?? '').trim();
@@ -23,7 +35,15 @@ export function validateEnv(
   }
 
   const appName = (source.EXPO_PUBLIC_APP_NAME ?? '').trim() || '{{projectName}}';
-  return { apiUrl: apiUrl.replace(/\/+$/, ''), appName };
+  const appEnv = normalizeAppEnv(source.EXPO_PUBLIC_APP_ENV);
+  return {
+    apiUrl: apiUrl.replace(/\/+$/, ''),
+    appName,
+    appEnv,
+    isDevelopment: appEnv === 'development',
+    isStaging: appEnv === 'staging',
+    isProduction: appEnv === 'production',
+  };
 }
 
 export const env = validateEnv();

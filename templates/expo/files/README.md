@@ -40,8 +40,25 @@ Only `EXPO_PUBLIC_*` variables are embedded in the app bundle; they are public b
 | --- | --- | --- | --- |
 | `EXPO_PUBLIC_API_URL` | no | `https://api.example.com` | Base URL used by the API client |
 | `EXPO_PUBLIC_APP_NAME` | no | project name | Display name used by the home screen |
+| `EXPO_PUBLIC_APP_ENV` | no | `development` | Environment flavor/stage: `development`, `staging`, or `production` |
 
-`src/config/env.*` validates the values at startup. An invalid or non-HTTP(S) URL fails fast with a readable error.
+`src/config/env.*` validates values at startup (including stage and URL format). An invalid value fails fast with a readable error.
+
+Use stage-specific env files/CI variables per environment, for example:
+
+```sh
+# local development
+EXPO_PUBLIC_APP_ENV=development
+EXPO_PUBLIC_API_URL=http://localhost:3000
+
+# staging
+EXPO_PUBLIC_APP_ENV=staging
+EXPO_PUBLIC_API_URL=https://api.staging.example.com
+
+# production
+EXPO_PUBLIC_APP_ENV=production
+EXPO_PUBLIC_API_URL=https://api.example.com
+```
 
 ## Verification
 
@@ -68,3 +85,17 @@ npx eas-cli build
 ```
 
 Add native modules with `npx expo install <package>` so versions match this Expo SDK.
+
+## Store release & signing checklist
+
+- [ ] Set a unique bundle identifier / Android package in `app.json` (replace `com.example.*`).
+- [ ] Configure app name, version, build number/versionCode, icons, splash, and permissions in `app.json` / `app.config.*`.
+- [ ] Create environment-specific config for `development`, `staging`, and `production` (`EXPO_PUBLIC_APP_ENV`, `EXPO_PUBLIC_API_URL`, and EAS profiles).
+- [ ] Configure EAS credentials: Apple App Store Connect API key/certificates/profiles for iOS, and Android upload keystore / Play App Signing for Android.
+- [ ] Store signing credentials in EAS or your approved secret manager; never commit keystores, certificates, `.p12`, or provisioning profiles.
+- [ ] Verify API endpoints, feature flags, and analytics/error reporting point to the intended stage.
+- [ ] Run `{{pm}} run lint`, `{{pm}} test`, `{{pm}} run doctor`, and smoke test on physical devices/simulators.
+- [ ] Build release artifacts with EAS (`npx eas-cli build --profile production --platform all`).
+- [ ] Test the signed build (TestFlight/Internal App Sharing) before public release.
+- [ ] Submit with `npx eas-cli submit` after store metadata, privacy labels, screenshots, and review notes are ready.
+- [ ] Tag the release, update `CHANGELOG.md`, and record the release in `docs/team/runbooks/deployment.md`.

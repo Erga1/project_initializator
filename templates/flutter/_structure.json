@@ -6,6 +6,7 @@
   "description": "Flutter app with clean feature-first architecture, strict analysis, tests, and CI (needs the Flutter SDK)",
   "extends": "_shared",
   "directories": [
+    "docs/team/runbooks",
     "lib/core/config",
     "lib/core/error",
     "lib/core/network",

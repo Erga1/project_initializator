@@ -8,6 +8,7 @@
   "directories": [
     "__tests__",
     "assets",
+    "docs/team/runbooks",
     "src/app/(auth)",
     "src/app/(tabs)",
     "src/config",
