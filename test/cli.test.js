@@ -51,6 +51,152 @@ function* walk(directory) {
   }
 }
 
+const universalFiles = [
+  'AGENTS.md',
+  'CLAUDE.md',
+  'GEMINI.md',
+  '.cursorrules',
+  '.github/copilot-instructions.md',
+  'TASK.md',
+  'CHANGELOG.md',
+  'docs/README.md',
+  'docs/team/project/architecture.md',
+  'docs/team/conventions/git-and-commits.md',
+  'docs/team/decisions/0000-template.md',
+  'docs/team/decisions/0001-repository-standards.md',
+  'docs/team/modules/README.md',
+  'docs/team/runbooks/README.md',
+  'docs/team/solutions/_template.md',
+  'docs/team/workflows/feature.md',
+  'docs/team/templates/session-handoff.md',
+  'docs/local/README.md',
+  'docs/local/.gitkeep',
+  'docs/local/notes.md',
+  'docs/local/agent-context/README.md',
+  'docs/local/agent-context/current-state.md',
+  'docs/local/agent-context/sessions/_template.md',
+  'scripts/setup.sh',
+  'scripts/setup-hooks.cjs',
+  'scripts/check-commit-msg.sh',
+  'scripts/check-docs.sh',
+  'scripts/validate-docs.sh',
+  '.githooks/commit-msg',
+  '.githooks/pre-commit',
+  '.gitignore',
+  'LICENSE',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  '.github/CODEOWNERS',
+  '.github/PULL_REQUEST_TEMPLATE.md',
+  '.github/ISSUE_TEMPLATE/bug_report.md',
+  '.github/ISSUE_TEMPLATE/feature_request.md',
+  '.github/workflows/ci.yml',
+  '.github/dependabot.yml',
+  '.editorconfig',
+  '.nvmrc',
+  '.prettierrc.json',
+  '.prettierignore',
+];
+
+function architecturePaths(template, language) {
+  const ts = language === 'TypeScript';
+  const ext = ts ? 'ts' : 'js';
+  switch (template) {
+    case 'expo':
+      return [
+        `src/app/_layout.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/(auth)/login.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/(tabs)/_layout.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/(tabs)/index.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/+not-found.${ts ? 'tsx' : 'jsx'}`,
+        `src/features/auth/services/authService.${ext}`,
+        `src/features/home/services/homeService.${ext}`,
+        `src/shared/api/client.${ext}`,
+        `src/shared/components/Screen.${ts ? 'tsx' : 'jsx'}`,
+        `src/config/env.${ext}`,
+        'assets/.gitkeep',
+      ];
+    case 'react-next':
+      return [
+        `src/app/layout.${ts ? 'tsx' : 'js'}`,
+        `src/app/page.${ts ? 'tsx' : 'js'}`,
+        `src/app/loading.${ts ? 'tsx' : 'js'}`,
+        `src/app/error.${ts ? 'tsx' : 'js'}`,
+        `src/app/not-found.${ts ? 'tsx' : 'js'}`,
+        `src/app/api/health/route.${ext}`,
+        `src/components/ui/button.${ts ? 'tsx' : 'js'}`,
+        `src/components/layout/header.${ts ? 'tsx' : 'js'}`,
+        `src/features/example/services/exampleService.${ext}`,
+        `src/lib/env.${ext}`,
+        `tests/integration/health.test.${ext}`,
+      ];
+    case 'react-vite':
+      return [
+        `src/app/App.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/providers.${ts ? 'tsx' : 'jsx'}`,
+        `src/app/router.${ts ? 'tsx' : 'jsx'}`,
+        `src/pages/HomePage.${ts ? 'tsx' : 'jsx'}`,
+        `src/pages/NotFoundPage.${ts ? 'tsx' : 'jsx'}`,
+        `src/features/status/api/statusApi.${ext}`,
+        `src/lib/api-client.${ext}`,
+        `src/styles/tokens.css`,
+        `tests/setup.${ext}`,
+      ];
+    case 'flutter':
+      return [
+        'lib/main.dart',
+        'lib/app.dart',
+        'lib/core/config/app_config.dart',
+        'lib/core/error/failures.dart',
+        'lib/core/network/api_client.dart',
+        'lib/core/router/app_router.dart',
+        'lib/core/theme/app_theme.dart',
+        'lib/features/home/presentation/pages/home_page.dart',
+        'test/unit/home_repository_test.dart',
+        'test/widget/widget_test.dart',
+      ];
+    case 'node-express':
+      return [
+        `src/server.${ext}`,
+        `src/app.${ext}`,
+        `src/config/env.${ext}`,
+        `src/middleware/errorHandler.${ext}`,
+        `src/modules/health/health.service.${ext}`,
+        `src/modules/users/users.repository.${ext}`,
+        `src/shared/errors/AppError.${ext}`,
+        `tests/health.test.${ext}`,
+        `tests/users.test.${ext}`,
+      ];
+    case 'nest-prisma':
+      return [
+        'src/main.ts',
+        'src/app.module.ts',
+        'src/common/filters/http-exception.filter.ts',
+        'src/common/interceptors/logging.interceptor.ts',
+        'src/modules/health/health.service.ts',
+        'src/modules/users/users.service.ts',
+        'prisma/schema.prisma',
+        'prisma/seed.ts',
+        'test/app.e2e-spec.ts',
+      ];
+    case 'mobile-api':
+      return [
+        'src/main.ts',
+        'src/common/interceptors/transform.interceptor.ts',
+        'src/config/auth.config.ts',
+        'src/modules/auth/auth.service.ts',
+        'src/modules/auth/guards/jwt-auth.guard.ts',
+        'src/modules/devices/devices.service.ts',
+        'src/modules/users/users.service.ts',
+        'src/modules/health/health.controller.ts',
+        'prisma/schema.prisma',
+        'test/app.e2e-spec.ts',
+      ];
+    default:
+      return [];
+  }
+}
+
 test('argument parsing supports package managers, languages, and boolean flags', () => {
   const parsed = parseArgs(['node-express', 'my-api', '--pm=pnpm', '--lang', 'ts', '--git']);
   assert.deepEqual(parsed.positionals, ['node-express', 'my-api']);
@@ -91,6 +237,17 @@ test('React is not tied to a single bundler: both Vite and Next.js are offered',
   assert.deepEqual(react.map((t) => t.name).sort(), ['react-next', 'react-vite']);
 });
 
+test('structure manifests are synchronized and contain no stale counter entries', () => {
+  const manifests = [
+    '_shared',
+    ...listTemplates().map((template) => template.name),
+  ].map((name) => path.join(__dirname, '..', 'templates', name, '_structure.json'));
+
+  for (const manifest of manifests) {
+    assert.doesNotMatch(JSON.stringify(readJson(manifest)), /counter/i, manifest);
+  }
+});
+
 test('child templates inherit install, audit, languages, and commands', () => {
   const config = loadConfig('nest-prisma');
   assert.deepEqual(config.postInstall, ['{{pm}} install', '{{pm}} run prisma:generate']);
@@ -100,7 +257,12 @@ test('child templates inherit install, audit, languages, and commands', () => {
   const mobile = loadConfig('mobile-api');
   assert.deepEqual(mobile.languages, ['TypeScript']);
   assert.deepEqual(mobile.postInstall, ['{{pm}} install', '{{pm}} run prisma:generate']);
-  assert.ok(mobile.directories.includes('src/auth') && mobile.directories.includes('src/prisma'));
+  assert.ok(mobile.directories.some((dir) => dir.startsWith('src/modules/auth')));
+  assert.ok(mobile.directories.includes('src/prisma'));
+
+  const flutter = loadConfig('flutter');
+  assert.deepEqual(flutter.postInstall, ['flutter pub add dio', 'flutter pub get']);
+  assert.equal(flutter.audit, null);
 });
 
 test('language rules: only declared languages are accepted', () => {
@@ -143,31 +305,102 @@ const combinations = listTemplates().flatMap((template) =>
   template.languages.map((language) => [template.name, language]),
 );
 
+function assertExecutable(file) {
+  assert.ok(fs.statSync(file).mode & 0o111, `${file} must be executable`);
+}
+
+function assertValidManifests(destination, files) {
+  for (const file of files.filter((name) => name.endsWith('.json'))) {
+    readJson(path.join(destination, file));
+  }
+
+  const yamlFiles = files.filter((name) => /\.ya?ml$/.test(name));
+  assert.ok(yamlFiles.includes('.github/workflows/ci.yml'));
+  assert.ok(yamlFiles.includes('.github/dependabot.yml'));
+  for (const file of yamlFiles) {
+    const content = fs.readFileSync(path.join(destination, file), 'utf8');
+    assert.ok(content.trim().length > 0, `${file} must not be empty`);
+    assert.doesNotMatch(content, /\t/, `${file} must not contain tabs`);
+  }
+  assert.match(fs.readFileSync(path.join(destination, '.github/workflows/ci.yml'), 'utf8'), /^jobs:/m);
+  assert.match(
+    fs.readFileSync(path.join(destination, '.github/dependabot.yml'), 'utf8'),
+    /^version:\s*2$/m,
+  );
+  if (yamlFiles.includes('compose.yaml')) {
+    assert.match(fs.readFileSync(path.join(destination, 'compose.yaml'), 'utf8'), /^services:/m);
+  }
+}
+
 for (const [template, language] of combinations) {
   test(`${template} (${language}) generates a complete project without installing`, () => {
     const { destination, projectName } = generate(template, language);
+    const files = [...walk(destination)].map((file) => path.relative(destination, file));
+
     assert.ok(fs.existsSync(path.join(destination, 'README.md')));
     assert.ok(!fs.existsSync(path.join(destination, 'node_modules')));
 
+    for (const file of universalFiles) {
+      assert.ok(fs.existsSync(path.join(destination, file)), `${template}: missing ${file}`);
+    }
+    for (const file of architecturePaths(template, language)) {
+      assert.ok(fs.existsSync(path.join(destination, file)), `${template}: missing ${file}`);
+    }
+    assert.doesNotMatch(
+      files.find((file) => /(^|\/)counter/.test(file)) || '',
+      /./,
+      `${template}: counter demo files must be removed`,
+    );
+    for (const directory of loadConfig(template).directories) {
+      assert.ok(
+        fs.statSync(path.join(destination, directory)).isDirectory(),
+        `${template}: missing configured directory ${directory}`,
+      );
+    }
+
+    const gitignore = fs.readFileSync(path.join(destination, '.gitignore'), 'utf8');
+    assert.match(gitignore, /^\.DS_Store$/m);
+    assert.match(gitignore, /^docs\/local\/\*$/m);
+    assert.match(gitignore, /^!docs\/local\/README\.md$/m);
+    assert.match(gitignore, /^!docs\/local\/\.gitkeep$/m);
+
+    for (const file of [
+      'scripts/setup.sh',
+      'scripts/check-commit-msg.sh',
+      'scripts/check-docs.sh',
+      'scripts/validate-docs.sh',
+      '.githooks/commit-msg',
+      '.githooks/pre-commit',
+    ]) {
+      assertExecutable(path.join(destination, file));
+    }
+    assert.ok(!fs.existsSync(path.join(destination, '.husky')));
+    assert.match(
+      fs.readFileSync(path.join(destination, '.githooks/commit-msg'), 'utf8'),
+      /scripts\/check-commit-msg\.sh/,
+    );
+    const preCommit = fs.readFileSync(path.join(destination, '.githooks/pre-commit'), 'utf8');
+    assert.match(preCommit, /scripts\/validate-docs\.sh/);
+    assert.match(preCommit, /scripts\/check-docs\.sh/);
+
+    assertValidManifests(destination, files);
+    execFileSync('bash', ['scripts/validate-docs.sh'], { cwd: destination, stdio: 'pipe' });
+
     if (template === 'flutter') {
-      assert.ok(fs.existsSync(path.join(destination, 'lib', 'main.dart')));
       assert.ok(fs.existsSync(path.join(destination, '.github', 'workflows', 'ci.yml')));
       assert.ok(!fs.existsSync(path.join(destination, 'package.json')));
-      const test = fs.readFileSync(path.join(destination, 'test', 'widget_test.dart'), 'utf8');
+      const test = fs.readFileSync(path.join(destination, 'test/widget/widget_test.dart'), 'utf8');
       assert.match(test, /package:sample_flutter\/app\.dart/);
       return;
     }
 
     const packageJson = readJson(path.join(destination, 'package.json'));
     assert.equal(packageJson.name, projectName);
-    assert.ok(fs.existsSync(path.join(destination, '.gitignore')));
     assert.ok(fs.existsSync(path.join(destination, '.github', 'workflows', 'ci.yml')));
     assert.ok(fs.existsSync(path.join(destination, '.github', 'dependabot.yml')));
-    assert.ok(fs.existsSync(path.join(destination, '.husky', 'pre-commit')));
     // Containers make no sense for a mobile app bundle.
     assert.equal(fs.existsSync(path.join(destination, 'Dockerfile')), template !== 'expo');
-    const hook = fs.readFileSync(path.join(destination, '.husky', 'pre-commit'), 'utf8');
-    assert.equal(hook.trim(), 'pnpm run lint:staged');
+    assert.equal(fs.existsSync(path.join(destination, '.dockerignore')), template !== 'expo');
   });
 }
 
@@ -216,7 +449,7 @@ test('mobile-api layers its auth schema and dependencies over nest-prisma', () =
   assert.ok(packageJson.dependencies['@nestjs/core']);
   const schema = fs.readFileSync(path.join(destination, 'prisma', 'schema.prisma'), 'utf8');
   assert.match(schema, /model RefreshToken/);
-  assert.ok(fs.existsSync(path.join(destination, 'src', 'auth', 'auth.service.ts')));
+  assert.ok(fs.existsSync(path.join(destination, 'src', 'modules', 'auth', 'auth.service.ts')));
   const compose = fs.readFileSync(path.join(destination, 'compose.yaml'), 'utf8');
   assert.match(compose, /POSTGRES_DB: 'sample-mobile-api'/);
 });
