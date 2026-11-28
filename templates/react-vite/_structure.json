@@ -4,6 +4,19 @@
   "languages": ["TypeScript", "JavaScript"],
   "description": "React single-page app on Vite with production Nginx Docker image",
   "extends": "_shared",
-  "directories": ["src"],
+  "directories": [
+    "src",
+    "src/app",
+    "src/pages",
+    "src/features/status/components",
+    "src/features/status/hooks",
+    "src/features/status/api",
+    "src/features/status/types",
+    "src/components/ui",
+    "src/components/layout",
+    "src/lib",
+    "src/styles",
+    "tests"
+  ],
   "nextSteps": ["cd {{projectName}}", "{{pm}} run dev"]
 }
