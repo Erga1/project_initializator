@@ -1,24 +1,26 @@
 {
   "framework": "NestJS + Prisma",
   "projectType": "backend",
-  "languages": [
-    "TypeScript"
-  ],
-  "description": "NestJS, Prisma, and PostgreSQL API with validation, throttling, tests, and Docker",
+  "languages": ["TypeScript"],
+  "description": "Modular NestJS, Prisma, and PostgreSQL API with validation, tests, hooks, and Docker",
   "extends": "_shared",
   "directories": [
     "prisma",
+    "src/common/decorators",
+    "src/common/dto",
+    "src/common/filters",
+    "src/common/interceptors",
     "src/config",
-    "src/health",
+    "src/modules/health",
+    "src/modules/users/dto",
     "src/prisma",
     "test"
   ],
-  "postInstall": [
-    "{{pm}} run prisma:generate"
-  ],
+  "postInstall": ["{{pm}} run prisma:generate"],
   "nextSteps": [
     "cd {{projectName}}",
     "cp .env.example .env",
+    "bash scripts/setup.sh",
     "docker compose up -d postgres",
     "{{pm}} run prisma:migrate",
     "{{pm}} run start:dev"
