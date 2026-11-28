@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { CurrentUser } from './current-user.decorator';
 import type { AuthUser } from './auth.types';
+import { CurrentUser } from './decorators/current-user.decorator';
 import { LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto';
-import { JwtAuthGuard } from './jwt-auth.guard';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 // Credential endpoints get a much stricter rate limit than the global default.
 const STRICT = { default: { limit: 10, ttl: 60_000 } };

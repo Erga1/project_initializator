@@ -4,8 +4,8 @@ export class RegisterDeviceDto {
   @IsString()
   @MinLength(10)
   @MaxLength(512)
-  token: string;
+  token!: string;
 
   @IsIn(['ios', 'android'])
-  platform: string;
+  platform!: string;
 }

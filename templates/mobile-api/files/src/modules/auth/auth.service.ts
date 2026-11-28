@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash, hashSync } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import type { TokenPair } from './auth.types';
 
 const BCRYPT_COST = 12;
@@ -66,7 +66,7 @@ export class AuthService {
   private async issueTokens(userId: number, email: string): Promise<TokenPair> {
     const accessToken = await this.jwt.signAsync({ sub: userId, email });
     const refreshToken = randomBytes(48).toString('base64url');
-    const ttlDays = this.config.get<number>('REFRESH_TOKEN_TTL_DAYS') ?? 30;
+    const ttlDays = this.config.get<number>('auth.refreshTtlDays') ?? 30;
 
     await this.prisma.refreshToken.create({
       data: {

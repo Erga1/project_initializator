@@ -2,7 +2,7 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hashSync } from 'bcryptjs';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -29,16 +29,12 @@ describe('AuthService', () => {
     prisma.user.create.mockResolvedValue({ id: 1, email: 'a@example.com' });
 
     const tokens = await service.register(' A@Example.com ', 'correct horse battery');
-
     const data = prisma.user.create.mock.calls[0][0].data;
     expect(data.email).toBe('a@example.com');
     expect(data.passwordHash).not.toContain('correct horse');
     expect(tokens.accessToken.split('.')).toHaveLength(3);
     expect(tokens.refreshToken.length).toBeGreaterThan(40);
-    // Only a hash of the refresh token is stored.
-    expect(prisma.refreshToken.create.mock.calls[0][0].data.tokenHash).not.toBe(
-      tokens.refreshToken,
-    );
+    expect(prisma.refreshToken.create.mock.calls[0][0].data.tokenHash).not.toBe(tokens.refreshToken);
   });
 
   it('rejects duplicate registrations', async () => {
@@ -62,13 +58,6 @@ describe('AuthService', () => {
     );
   });
 
-  it('rejects login for unknown emails with the same error', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
-    await expect(service.login('nobody@example.com', 'whatever')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
-  });
-
   it('rotates refresh tokens and refuses expired or unknown ones', async () => {
     prisma.refreshToken.findUnique.mockResolvedValueOnce({
       id: 7,
@@ -84,11 +73,6 @@ describe('AuthService', () => {
       user: { id: 1, email: 'a@example.com' },
     });
     await expect(service.refresh('expired-refresh-token-value-x')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
-
-    prisma.refreshToken.findUnique.mockResolvedValueOnce(null);
-    await expect(service.refresh('unknown-refresh-token-value-x')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });

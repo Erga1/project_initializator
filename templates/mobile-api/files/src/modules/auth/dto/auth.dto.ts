@@ -3,13 +3,13 @@ import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-valid
 export class RegisterDto {
   @IsEmail()
   @MaxLength(254)
-  email: string;
+  email!: string;
 
   // bcrypt only uses the first 72 bytes, so longer passwords are rejected.
   @IsString()
   @MinLength(8)
   @MaxLength(72)
-  password: string;
+  password!: string;
 
   @IsOptional()
   @IsString()
@@ -20,16 +20,16 @@ export class RegisterDto {
 export class LoginDto {
   @IsEmail()
   @MaxLength(254)
-  email: string;
+  email!: string;
 
   @IsString()
   @MaxLength(72)
-  password: string;
+  password!: string;
 }
 
 export class RefreshDto {
   @IsString()
   @MinLength(20)
   @MaxLength(256)
-  refreshToken: string;
+  refreshToken!: string;
 }
