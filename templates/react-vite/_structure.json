@@ -2,7 +2,7 @@
   "framework": "React + Vite",
   "projectType": "frontend",
   "languages": ["TypeScript", "JavaScript"],
-  "description": "React single-page app on Vite with production Nginx Docker image",
+  "description": "React single-page app on Vite with hardened Nginx Docker image, error reporting, and accessibility baseline",
   "extends": "_shared",
   "directories": [
     "src",
@@ -12,6 +12,7 @@
     "src/features/status/hooks",
     "src/features/status/api",
     "src/features/status/types",
+    "src/components",
     "src/components/ui",
     "src/components/layout",
     "src/lib",

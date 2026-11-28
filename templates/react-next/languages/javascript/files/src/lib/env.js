@@ -1,10 +1,11 @@
 /**
  * @typedef {'development' | 'test' | 'production'} AppEnvironment
  *
- * @typedef {object} AppEnv
+ * @typedef {object} PublicEnv
  * @property {string} appName
  * @property {string} apiUrl
- * @property {AppEnvironment} environment
+ *
+ * @typedef {PublicEnv & { environment: AppEnvironment }} ServerEnv
  */
 
 /** @typedef {Record<string, string | undefined>} EnvSource */
@@ -13,12 +14,10 @@ const DEFAULT_API_URL = 'http://localhost:3001';
 const VALID_ENVIRONMENTS = ['development', 'test', 'production'];
 
 /**
- * Validate configuration at the boundary. Pure so tests can supply their own source.
- *
- * @param {EnvSource} [source]
- * @returns {AppEnv}
+ * @param {EnvSource} source
+ * @returns {PublicEnv}
  */
-export function validateEnv(source = process.env) {
+function parsePublicEnv(source) {
   const appName = (source.NEXT_PUBLIC_APP_NAME ?? '').trim() || '{{projectName}}';
   const rawApiUrl = (source.NEXT_PUBLIC_API_URL ?? '').trim() || DEFAULT_API_URL;
 
@@ -34,16 +33,44 @@ export function validateEnv(source = process.env) {
     throw new Error('NEXT_PUBLIC_API_URL must use http or https.');
   }
 
-  const rawEnvironment = (source.APP_ENV ?? '').trim() || 'development';
+  return {
+    appName,
+    apiUrl: parsed.toString().replace(/\/+$/, ''),
+  };
+}
+
+/**
+ * Validate public, client-safe configuration. Safe to import from client components.
+ *
+ * @param {EnvSource} [source]
+ * @returns {PublicEnv}
+ */
+export function validatePublicEnv(source = process.env) {
+  return parsePublicEnv(source);
+}
+
+/**
+ * Validate server-only configuration. Call only from server code (route handlers,
+ * server components, server actions, instrumentation). Never import this into client components.
+ *
+ * @param {EnvSource} [source]
+ * @returns {ServerEnv}
+ */
+export function validateServerEnv(source = process.env) {
+  const publicEnv = parsePublicEnv(source);
+  const rawEnvironment = (source.APP_ENV ?? source.NODE_ENV ?? '').trim() || 'development';
   if (!VALID_ENVIRONMENTS.includes(rawEnvironment)) {
     throw new Error(`APP_ENV must be one of: ${VALID_ENVIRONMENTS.join(', ')}.`);
   }
 
   return {
-    appName,
-    apiUrl: parsed.toString().replace(/\/+$/, ''),
+    ...publicEnv,
     environment: rawEnvironment,
   };
 }
 
-export const env = validateEnv();
+/** Public env validated at module load. Safe for client and server. */
+export const publicEnv = validatePublicEnv();
+
+/** Backward-compatible alias for public env. */
+export const env = publicEnv;

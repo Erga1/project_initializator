@@ -8,8 +8,11 @@ export function AppLayout({ children }) {
 
   return (
     <div className="app-shell" data-theme={theme}>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <Header />
-      <main id="main-content" className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         {children}
       </main>
       <Footer />

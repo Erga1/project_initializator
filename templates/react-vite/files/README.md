@@ -1,9 +1,9 @@
 # {{projectName}}
 
 A production-shaped React single-page application built with Vite in {{languageName}}. It ships
-with a feature-sliced source tree, validated environment configuration, a small API client,
-client-side routing, Vitest + Testing Library tests, linting/formatting, Git hooks, CI, and a
-production Nginx Docker image.
+with a feature-sliced source tree, validated environment configuration, structured error reporting,
+accessibility/SEO baselines, client-side routing, Vitest + Testing Library tests, linting/formatting,
+Git hooks, CI, and a hardened production Nginx Docker image.
 
 ## Layout
 
@@ -13,9 +13,10 @@ production Nginx Docker image.
 | `src/app/` | Application composition: providers and router. No business logic. |
 | `src/pages/` | Route-level screens (`HomePage`, `NotFoundPage`). |
 | `src/features/<feature>/` | Feature-owned components, hooks, API calls, and (TS) types. |
+| `src/components/` | Reusable components, including the global error boundary. |
 | `src/components/ui/` | Reusable presentational primitives. |
 | `src/components/layout/` | App shell, header, and footer. |
-| `src/lib/` | Cross-cutting adapters: API client, environment, storage, utilities. |
+| `src/lib/` | Cross-cutting adapters: API client, environment, error reporting, storage, utilities. |
 | `src/styles/` | Design tokens and global styles. |
 | `tests/` | Vitest + Testing Library specs. |
 | `docs/team/`, `docs/local/` | Shared and local-only documentation (see `docs/README.md`). |
@@ -24,6 +25,27 @@ Imports use the `@/` alias (for example, `@/lib/env`), configured in `vite.confi
 `tsconfig*.json`. Feature code never imports from another feature's internals; export intentional
 entry points from the feature's `index.*` instead.
 
+## Environment configuration
+
+`src/lib/env.*` is the single validation boundary for client configuration. It exposes
+`publicEnv` / `env` and validates `VITE_*` variables with `import.meta.env`. Vite only exposes
+`VITE_*` variables to browser code; never put secrets or credentials in them.
+
+## Error handling and observability
+
+- `src/lib/error-reporting.*` provides `reportError()` and `createCorrelationId()` for structured
+  error reports with correlation IDs.
+- `src/components/ErrorBoundary.*` is a global error boundary that reports errors and shows a
+  correlation ID. Replace the console sink with your observability provider.
+
+## Security, accessibility, and SEO
+
+- `nginx.conf` sets security headers including Content-Security-Policy, X-Frame-Options,
+  X-Content-Type-Options, Referrer-Policy, and Permissions-Policy.
+- The app shell includes semantic landmarks, a skip-to-content link, visible focus styles, and
+  keyboard-accessible navigation.
+- `index.html` includes baseline SEO and social metadata tags.
+
 ## Development
 
 ```sh
@@ -31,8 +53,6 @@ entry points from the feature's `index.*` instead.
 cp .env.example .env.local
 {{pm}} run dev
 ```
-
-Only variables prefixed with `VITE_` are exposed to browser code by Vite. Never put secrets in them.
 
 ## Verification
 
@@ -50,8 +70,9 @@ TypeScript projects also provide `{{pm}} run typecheck`, which runs as part of `
 
 ```sh
 docker build -t {{projectName}} .
-docker run --rm -p 8080:80 {{projectName}}
+docker run --rm -p 8080:8080 {{projectName}}
 ```
 
-The Nginx config serves static assets with long-lived caching and falls back to `index.html` for
-client-side routes. Point `VITE_API_URL` at a reachable API before building the image.
+The Nginx config runs as a non-root user on port 8080, serves static assets with long-lived caching,
+sets security headers, and falls back to `index.html` for client-side routes. Point `VITE_API_URL`
+at a reachable API before building the image.

@@ -1,8 +1,11 @@
 export type AppEnvironment = 'development' | 'test' | 'production';
 
-export interface AppEnv {
+export interface PublicEnv {
   appName: string;
   apiUrl: string;
+}
+
+export interface ServerEnv extends PublicEnv {
   environment: AppEnvironment;
 }
 
@@ -11,8 +14,7 @@ export type EnvSource = Record<string, string | undefined>;
 const DEFAULT_API_URL = 'http://localhost:3001';
 const VALID_ENVIRONMENTS: readonly AppEnvironment[] = ['development', 'test', 'production'];
 
-/** Validate configuration at the boundary. Pure so tests can supply their own source. */
-export function validateEnv(source: EnvSource = process.env): AppEnv {
+function parsePublicEnv(source: EnvSource): PublicEnv {
   const appName = (source.NEXT_PUBLIC_APP_NAME ?? '').trim() || '{{projectName}}';
   const rawApiUrl = (source.NEXT_PUBLIC_API_URL ?? '').trim() || DEFAULT_API_URL;
 
@@ -28,16 +30,36 @@ export function validateEnv(source: EnvSource = process.env): AppEnv {
     throw new Error('NEXT_PUBLIC_API_URL must use http or https.');
   }
 
-  const rawEnvironment = (source.APP_ENV ?? '').trim() || 'development';
+  return {
+    appName,
+    apiUrl: parsed.toString().replace(/\/+$/, ''),
+  };
+}
+
+/** Validate public, client-safe configuration. Safe to import from client components. */
+export function validatePublicEnv(source: EnvSource = process.env): PublicEnv {
+  return parsePublicEnv(source);
+}
+
+/**
+ * Validate server-only configuration. Call only from server code (route handlers,
+ * server components, server actions, instrumentation). Never import this into client components.
+ */
+export function validateServerEnv(source: EnvSource = process.env): ServerEnv {
+  const publicEnv = parsePublicEnv(source);
+  const rawEnvironment = (source.APP_ENV ?? source.NODE_ENV ?? '').trim() || 'development';
   if (!VALID_ENVIRONMENTS.includes(rawEnvironment as AppEnvironment)) {
     throw new Error(`APP_ENV must be one of: ${VALID_ENVIRONMENTS.join(', ')}.`);
   }
 
   return {
-    appName,
-    apiUrl: parsed.toString().replace(/\/+$/, ''),
+    ...publicEnv,
     environment: rawEnvironment as AppEnvironment,
   };
 }
 
-export const env: AppEnv = validateEnv();
+/** Public env validated at module load. Safe for client and server. */
+export const publicEnv: PublicEnv = validatePublicEnv();
+
+/** Backward-compatible alias for public env. */
+export const env: PublicEnv = publicEnv;

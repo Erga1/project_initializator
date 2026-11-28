@@ -33,6 +33,22 @@ button {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.skip-link:focus {
+  left: var(--space-4);
+  top: var(--space-4);
+}
+
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -175,4 +191,10 @@ button {
 .status-panel__error .button {
   padding: var(--space-2) var(--space-4);
   font-size: 0.875rem;
+}
+
+.card-meta {
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+  font-size: 0.8rem;
 }
