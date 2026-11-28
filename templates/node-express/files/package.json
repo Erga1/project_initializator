@@ -10,11 +10,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:staged": "lint-staged",
     "prepare": "node scripts/setup-hooks.cjs"
-  },
-  "lint-staged": {
-    "*.{ts,js,json,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -26,8 +22,6 @@
   },
   "devDependencies": {
     "eslint": "^9.20.1",
-    "husky": "^9.1.7",
-    "lint-staged": "^15.4.3",
     "prettier": "^3.5.3"
   }
 }

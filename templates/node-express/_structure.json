@@ -2,8 +2,21 @@
   "framework": "Express",
   "projectType": "backend",
   "languages": ["JavaScript", "TypeScript"],
-  "description": "Express API with security middleware, validation, tests, and env config",
+  "description": "Layered Express REST API with validated config, domain modules, tests, hooks, and CI",
   "extends": "_shared",
-  "directories": ["src/config", "src/controllers", "src/models", "src/routes"],
-  "nextSteps": ["cd {{projectName}}", "cp .env.example .env", "{{pm}} run dev"]
+  "directories": [
+    "src/config",
+    "src/middleware",
+    "src/modules/health",
+    "src/modules/users",
+    "src/shared/errors",
+    "src/shared/utils",
+    "tests"
+  ],
+  "nextSteps": [
+    "cd {{projectName}}",
+    "cp .env.example .env",
+    "bash scripts/setup.sh",
+    "{{pm}} run dev"
+  ]
 }

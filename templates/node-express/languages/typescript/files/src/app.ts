@@ -1,32 +1,38 @@
 import cors from 'cors';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type Express } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env.js';
-import { healthRouter } from './routes/health.routes.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { notFound } from './middleware/notFound.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { healthRouter } from './modules/health/health.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
 
-export const app = express();
+export function createApp(): Express {
+  const app = express();
 
-app.disable('x-powered-by');
-app.use(helmet());
-app.use(cors({ origin: env.CORS_ORIGIN }));
-app.use(express.json({ limit: '10kb' }));
-app.use(
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-  }),
-);
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.NODE_ENV === 'production' ? 1 : false);
+  app.use(helmet());
+  app.use(cors({ origin: env.CORS_ORIGIN }));
+  app.use(express.json({ limit: '10kb' }));
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 100,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+    }),
+  );
+  app.use(requestLogger);
 
-app.use('/health', healthRouter);
+  app.use('/health', healthRouter);
+  app.use('/users', usersRouter);
 
-app.use((_request: Request, response: Response) => {
-  response.status(404).json({ error: 'Not found' });
-});
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
 
-app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
-  console.error(error);
-  response.status(500).json({ error: 'Internal server error' });
-});
+export const app = createApp();
