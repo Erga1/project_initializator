@@ -1,6 +1,6 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Enforce Conventional Commits for the current commit message.
-set -euo pipefail
+set -eu
 
 message_file="${1:-.git/COMMIT_EDITMSG}"
 

@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semantic version to release (for example 1.2.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify changelog and publish semantic release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve semantic version tag
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            version="${{ inputs.version }}"
+            tag="v${version}"
+          else
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+          fi
+          case "$version" in
+            *[!0-9.]*|''|*..*|.*|*.) echo "Invalid semantic version: $version" >&2; exit 1 ;;
+          esac
+          printf 'version=%s\ntag=%s\n' "$version" "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Verify changelog entry
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          if ! grep -Fq "## [$version]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no dated section for [$version]." >&2
+            echo "Move [Unreleased] entries into '## [$version] - $(date +%Y-%m-%d)' first." >&2
+            exit 1
+          fi
+          if grep -Fq '{{' CHANGELOG.md; then
+            echo "CHANGELOG.md still contains unfilled placeholders." >&2
+            exit 1
+          fi
+
+      - name: Validate documentation gates
+        run: STRICT=1 sh scripts/validate-docs.sh
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes \
+            --verify-tag

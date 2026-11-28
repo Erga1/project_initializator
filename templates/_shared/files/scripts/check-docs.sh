@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Require shared documentation updates when source code changes are staged.
-set -euo pipefail
+set -eu
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "$0")/.."
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "No Git repository found; skipping documentation check."
@@ -33,6 +33,49 @@ if printf '%s\n' "$code_change" | grep -qE '^src/|^lib/'; then
     missing=1
   fi
 fi
+
+# Module pages declare the source paths they own as `- Code: \`path/\`` metadata.
+# A staged source file under such a path requires the module page to be updated too.
+for doc in docs/team/modules/*.md; do
+  [ -f "$doc" ] || continue
+  if printf '%s\n' "$staged" | grep -Fxq "$doc"; then
+    continue
+  fi
+
+  code_paths="$(sed -n 's/^- Code: `\([^`]*\)`.*/\1/p' "$doc" || true)"
+  [ -n "$code_paths" ] || continue
+
+  while IFS= read -r code_path; do
+    [ -n "$code_path" ] || continue
+    while :; do
+      case "$code_path" in
+        */) code_path="${code_path%/}" ;;
+        *) break ;;
+      esac
+    done
+    [ -n "$code_path" ] || continue
+
+    matched=''
+    while IFS= read -r file; do
+      [ -n "$file" ] || continue
+      case "$file" in
+        "$code_path"|"$code_path"/*)
+          matched="$file"
+          break
+          ;;
+      esac
+    done <<EOF
+$staged
+EOF
+
+    if [ -n "$matched" ]; then
+      echo "Warning: staged source '$matched' is owned by $doc (\`$code_path/\`)." >&2
+      echo "         Update $doc in the same commit, or adjust its - Code: metadata." >&2
+    fi
+  done <<EOF
+$code_paths
+EOF
+done
 
 if [ "$missing" -ne 0 ]; then
   echo "Update the shared docs (and local agent-context notes) before committing." >&2

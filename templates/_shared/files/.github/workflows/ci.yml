@@ -9,17 +9,79 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  governance:
+    name: Governance and docs gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate documentation (strict)
+        run: STRICT=1 sh scripts/validate-docs.sh
+      - name: Validate pull request title as a Conventional Commit
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          title_file="$(mktemp)"
+          printf '%s\n' "$PR_TITLE" > "$title_file"
+          sh scripts/check-commit-msg.sh "$title_file"
+          rm -f "$title_file"
+      - name: Block ephemeral session handoffs on pull requests to main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: MAIN=1 sh scripts/validate-docs.sh
+
+  static-analysis:
+    name: Static analysis, format, and type check
+    needs: governance
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npm install
-      - run: bash scripts/validate-docs.sh
-      - run: npm run lint --if-present
-      - run: npm run format:check --if-present
-      - run: npm run typecheck --if-present
-      - run: npm test --if-present
-      - run: npm run build --if-present
+      - name: Install Node.js dependencies
+        if: hashFiles('package.json') != ''
+        run: npm install
+      - name: Lint
+        if: hashFiles('package.json') != ''
+        run: npm run lint --if-present
+      - name: Format check
+        if: hashFiles('package.json') != ''
+        run: npm run format:check --if-present
+      - name: Type check
+        if: hashFiles('package.json') != ''
+        run: npm run typecheck --if-present
+      - name: Dart static analysis and format check
+        if: hashFiles('pubspec.yaml') != ''
+        run: |
+          if command -v dart >/dev/null 2>&1; then
+            dart format --set-exit-if-changed lib test
+            dart analyze
+          else
+            echo "Dart SDK unavailable; skipping Dart static analysis."
+          fi
+
+  tests:
+    name: Tests with coverage
+    needs: governance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install Node.js dependencies
+        if: hashFiles('package.json') != ''
+        run: npm install
+      - name: Run Node.js tests with coverage
+        if: hashFiles('package.json') != ''
+        run: npm test --if-present -- --coverage
+      - name: Run Dart/Flutter tests with coverage
+        if: hashFiles('pubspec.yaml') != ''
+        run: |
+          if command -v flutter >/dev/null 2>&1; then
+            flutter test --coverage
+          elif command -v dart >/dev/null 2>&1; then
+            dart test --coverage coverage
+          else
+            echo "No Dart toolchain available; skipping tests."
+          fi

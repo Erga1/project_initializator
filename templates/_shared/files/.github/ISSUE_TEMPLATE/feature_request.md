@@ -22,4 +22,6 @@ List other approaches and why they are insufficient.
 
 - Affected modules / docs:
 - Architecture decision needed? Link an ADR if yes.
+- Security, privacy, or compliance impact:
+- Observability impact (logs, metrics, traces, SLOs):
 - Tests and documentation required:

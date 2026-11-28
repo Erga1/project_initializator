@@ -3,8 +3,11 @@
   "description": "Shared governance, docs, automation, Git hooks, CI, and Docker baseline",
   "directories": [
     ".githooks",
+    ".github",
     ".github/ISSUE_TEMPLATE",
     ".github/workflows",
+    "docs",
+    "docs/team",
     "docs/team/project",
     "docs/team/conventions",
     "docs/team/decisions",
@@ -13,10 +16,12 @@
     "docs/team/solutions",
     "docs/team/workflows",
     "docs/team/templates",
+    "docs/local",
+    "docs/local/agent-context",
     "docs/local/agent-context/sessions",
     "scripts"
   ],
   "postInstall": ["{{pm}} install"],
   "audit": "{{pm}} audit",
-  "nextSteps": ["cd {{projectName}}", "bash scripts/setup.sh", "{{pm}} run dev"]
+  "nextSteps": ["cd {{projectName}}", "sh scripts/setup.sh", "{{pm}} run dev"]
 }

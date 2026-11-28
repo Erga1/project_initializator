@@ -3,6 +3,7 @@
 - **Owner:** TBD
 - **Status:** Planned | Active | Deprecated
 - **Source:** replace with the real feature directory (for example `src/features/example/`)
+- Code: `src/features/example/`
 
 ## Purpose
 

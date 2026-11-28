@@ -1,0 +1,101 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  release:
+    types: [published]
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: hashFiles('package.json') != ''
+        with:
+          node-version-file: .nvmrc
+      - name: Audit Node.js dependencies
+        if: hashFiles('package.json') != ''
+        run: |
+          npm install
+          npm audit --audit-level=high
+      - name: Audit Dart/Flutter dependencies
+        if: hashFiles('pubspec.yaml') != ''
+        run: |
+          if dart pub help audit >/dev/null 2>&1; then
+            dart pub audit
+          else
+            echo "dart pub audit is unavailable in this SDK; recording the dependency tree."
+            dart pub deps
+          fi
+
+  static-security-analysis:
+    name: CodeQL and static security analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL (JavaScript/TypeScript)
+        if: hashFiles('package.json') != ''
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - name: Build for CodeQL
+        if: hashFiles('package.json') != ''
+        run: npm install --ignore-scripts
+      - name: Analyze with CodeQL
+        if: hashFiles('package.json') != ''
+        uses: github/codeql-action/analyze@v3
+      - name: Static analysis (Dart)
+        if: hashFiles('pubspec.yaml') != ''
+        run: |
+          if command -v dart >/dev/null 2>&1; then
+            dart analyze
+          else
+            echo "Dart SDK unavailable; skipping Dart static analysis."
+          fi
+      - name: Secret hygiene scan
+        run: |
+          if git grep -nIE '(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- . ':!*.md'; then
+            echo "Potential secret detected; rotate it and review SECURITY.md." >&2
+            exit 1
+          fi
+
+  sbom:
+    name: SBOM artifact
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    needs: [dependency-audit, static-security-analysis]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate CycloneDX/SPDX SBOM
+        run: |
+          mkdir -p artifacts
+          if [ -f package.json ]; then
+            npm install --ignore-scripts
+            npx --yes @cyclonedx/cyclonedx-npm --output-format JSON --output-file artifacts/sbom.cdx.json
+          else
+            printf '{"spdxVersion":"SPDX-2.3","name":"%s","packages":[]}\n' \
+              "${GITHUB_REPOSITORY##*/}" > artifacts/sbom.spdx.json
+          fi
+          if [ -f pubspec.yaml ]; then
+            dart pub deps --format=json > artifacts/dart-dependencies.json || true
+          fi
+          cp NOTICE artifacts/NOTICE.txt
+          ls -l artifacts
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: artifacts/
+          if-no-files-found: error

@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-bash scripts/validate-docs.sh
-bash scripts/check-docs.sh
+sh scripts/validate-docs.sh
+sh scripts/check-docs.sh
 
 if [ -f package.json ] && command -v node >/dev/null 2>&1; then
   npm run lint --if-present

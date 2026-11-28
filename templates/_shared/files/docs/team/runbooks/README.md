@@ -10,6 +10,7 @@ Every runbook must be executable by an on-call engineer who did not write the co
 | Deployment        | `docs/team/runbooks/deployment.md` — create when the deployment target is chosen.   | TBD   |
 | Incident response | `docs/team/runbooks/incident-response.md` — create before the first release.        | TBD   |
 | Backup / restore  | `docs/team/runbooks/backup-restore.md` — create when persistent data is introduced. | TBD   |
+| Secret rotation   | `secret-rotation.md` — scheduled, exposure, and offboarding rotation procedure.     | TBD   |
 
 ## Standard structure
 

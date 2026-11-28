@@ -1,0 +1,14 @@
+# Notice
+
+Project copyright (c) [YEAR] [OWNER]. All rights reserved. This project is licensed under the terms
+in `LICENSE` unless an individual component carries a different license.
+
+## Third-party attributions
+
+This project may incorporate third-party components distributed under their own licenses. Their
+copyright notices and license texts remain in the upstream source packages and package manager
+metadata. Generate an up-to-date dependency attribution list with the SBOM job in
+`.github/workflows/security.yml`, and attach it to release artifacts.
+
+Before publishing, replace `[YEAR]` and `[OWNER]` with the real copyright holder and add any
+additional attributions required by the licenses of bundled components.

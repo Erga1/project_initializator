@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # One-time repository setup: activate the checked-in Git hooks.
-set -euo pipefail
+set -eu
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "$0")/.."
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "No Git repository found; skipping hook setup."

@@ -3,6 +3,10 @@
 Follow `AGENTS.md` at the repository root as the single source of truth for architecture, coding
 style, testing, security, commits, documentation, and handoffs.
 
-Before finishing: run the project checks, update `TASK.md` and `CHANGELOG.md`, update `docs/team/`
-for shared changes, and write local handoff notes in `docs/local/agent-context/`. Use Conventional
-Commits and never commit secrets.
+Before finishing: run the project checks (formatter, linter, type check, build, tests with coverage),
+`STRICT=1 sh scripts/validate-docs.sh`, and `sh scripts/check-docs.sh`. On branches targeting `main`,
+also run `MAIN=1 sh scripts/validate-docs.sh`. Run `sh scripts/resume.sh` when resuming work.
+
+Update `TASK.md` and `CHANGELOG.md`, update `docs/team/` for shared changes, and write local handoff
+notes in `docs/local/agent-context/` (never staged). Use Conventional Commits and `feat/`, `fix/`,
+`chore/`, or `hotfix/` branches; never commit secrets.

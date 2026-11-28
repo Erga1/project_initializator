@@ -19,8 +19,23 @@ belongs under `Changed`; security fixes belong under `Security`. Never remove en
 
 - Initial production-grade repository structure, agent governance, task board, dual-tier docs,
   automation scripts, Git hooks, and repository hygiene files.
+- Enterprise governance artifacts: `NOTICE`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, PR/issue templates,
+  issue routing configuration, and explicit CODEOWNERS rules.
+- Security and release automation: dependency audits, CodeQL/static analysis, SBOM artifacts, GitHub
+  release workflow for `v*.*.*` tags with changelog verification.
+- Branch orientation via `scripts/resume.sh` and team docs for resume, release, SLA/NFR targets,
+  observability conventions, secret rotation, and ADR 0002.
+- Multi-stage CI governance, static analysis, and coverage gates, including PR title and `MAIN=1`
+  ephemeral handoff checks.
 
 ### Changed
+
+- All shell scripts and Git hooks now use strict POSIX `/bin/sh` with `set -eu`.
+- `scripts/check-docs.sh` warns when staged source files belong to a module `- Code:` path whose
+  documentation was not updated.
+- `scripts/validate-docs.sh` enforces a 150-line `AGENTS.md` budget, detects unfilled placeholders in
+  `docs/team/`, and gates ephemeral session files from `main`.
+- Agent entry points and governance docs reference the new enterprise gates and workflows.
 
 ### Deprecated
 
@@ -29,3 +44,6 @@ belongs under `Changed`; security fixes belong under `Security`. Never remove en
 ### Fixed
 
 ### Security
+
+- Documented CVSS response SLAs, PGP disclosure contact, supported-version matrix, and secret
+  rotation procedure so vulnerabilities have a predictable escalation path.

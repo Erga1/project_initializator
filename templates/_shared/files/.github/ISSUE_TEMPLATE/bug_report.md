@@ -24,7 +24,14 @@ What happened, and what did you expect?
 
 ## Evidence
 
-Logs or screenshots with secrets and personal data redacted.
+Logs or screenshots with secrets and personal data redacted. Include request/correlation IDs where
+available.
+
+## Impact and severity
+
+- Affected users or operations:
+- Observed against SLO in `docs/team/project/sla-and-nfrs.md`:
+- Security impact? If yes, stop and follow [`SECURITY.md`](../../SECURITY.md) privately.
 
 ## Expected fix / acceptance criteria
 

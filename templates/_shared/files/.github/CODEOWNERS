@@ -1,9 +1,22 @@
-# Replace with real teams or usernames before the first release.
+# Replace @OWNER with real teams or usernames before the first release.
+# Last matching rule wins; keep the broad fallback first.
 * @OWNER
 
-# Governance and shared documentation require maintainer review.
+# Governance and security require maintainer review.
 /AGENTS.md @OWNER
+/CLAUDE.md @OWNER
+/GEMINI.md @OWNER
+/CONTRIBUTING.md @OWNER
+/SECURITY.md @OWNER
+/SUPPORT.md @OWNER
+/NOTICE @OWNER
+/LICENSE @OWNER
+
+# Shared engineering knowledge, automation, source, and CI configuration.
 /docs/team/ @OWNER
-/.githooks/ @OWNER
 /scripts/ @OWNER
+/src/ @OWNER
+/lib/ @OWNER
+/.githooks/ @OWNER
 /.github/ @OWNER
+/.github/workflows/ @OWNER
