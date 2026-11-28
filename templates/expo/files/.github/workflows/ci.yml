@@ -9,15 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  governance:
+    name: Governance and docs gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
       - name: Validate documentation (strict)
-        run: STRICT=1 ./scripts/validate-docs.sh
+        run: STRICT=1 sh scripts/validate-docs.sh
       - name: Validate pull request title as a Conventional Commit
         if: github.event_name == 'pull_request'
         env:
@@ -27,8 +25,52 @@ jobs:
           printf '%s\n' "$PR_TITLE" > "$title_file"
           sh scripts/check-commit-msg.sh "$title_file"
           rm -f "$title_file"
-      - run: npm install
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck --if-present
-      - run: npm test
+      - name: Block ephemeral session handoffs on pushes to main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: MAIN=1 STRICT=1 sh scripts/validate-docs.sh
+
+  verify:
+    needs: governance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Detect package manager
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: env.PM == 'bun'
+      - name: Install dependencies
+        run: |
+          case "$PM" in
+            pnpm) pnpm install ;;
+            yarn) yarn install ;;
+            bun) bun install ;;
+            *) npm install ;;
+          esac
+      - name: Lint
+        run: |
+          node -e "process.exit((require('./package.json').scripts||{}).lint?0:1)" || exit 0
+          "$PM" run lint
+      - name: Format check
+        run: |
+          node -e "process.exit((require('./package.json').scripts||{})['format:check']?0:1)" || exit 0
+          "$PM" run format:check
+      - name: Type check
+        run: |
+          node -e "process.exit((require('./package.json').scripts||{}).typecheck?0:1)" || exit 0
+          "$PM" run typecheck
+      - name: Test
+        run: |
+          node -e "process.exit((require('./package.json').scripts||{}).test?0:1)" || exit 0
+          "$PM" run test

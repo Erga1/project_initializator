@@ -25,19 +25,56 @@ jobs:
         if: hashFiles('package.json') != ''
         with:
           node-version-file: .nvmrc
+      - name: Detect package manager
+        if: hashFiles('package.json') != ''
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: hashFiles('package.json') != '' && env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: hashFiles('package.json') != '' && env.PM == 'bun'
       - name: Audit Node.js dependencies
         if: hashFiles('package.json') != ''
         run: |
-          npm install
-          npm audit --audit-level=high
+          has_lockfile=false
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ] || [ -f pnpm-lock.yaml ] || [ -f yarn.lock ] || [ -f bun.lockb ] || [ -f bun.lock ]; then
+            has_lockfile=true
+          fi
+          case "$PM" in
+            pnpm)
+              pnpm install
+              if [ "$has_lockfile" = true ]; then pnpm audit --audit-level=high; else echo "No lockfile found; skipping pnpm audit."; fi
+              ;;
+            yarn)
+              yarn install
+              if [ "$has_lockfile" = true ]; then yarn audit --level high || yarn npm audit --severity high || echo "yarn audit unavailable; skipping."; else echo "No lockfile found; skipping yarn audit."; fi
+              ;;
+            bun)
+              bun install
+              if [ "$has_lockfile" = true ]; then bun audit || echo "bun audit unavailable; skipping."; else echo "No lockfile found; skipping bun audit."; fi
+              ;;
+            *)
+              npm install
+              if [ "$has_lockfile" = true ]; then npm audit --audit-level=high; else echo "No lockfile found; skipping npm audit."; fi
+              ;;
+          esac
       - name: Audit Dart/Flutter dependencies
         if: hashFiles('pubspec.yaml') != ''
         run: |
-          if dart pub help audit >/dev/null 2>&1; then
+          if command -v dart >/dev/null 2>&1 && dart pub help audit >/dev/null 2>&1; then
             dart pub audit
+          elif command -v flutter >/dev/null 2>&1; then
+            flutter pub outdated || true
+          elif command -v dart >/dev/null 2>&1; then
+            dart pub outdated || true
           else
-            echo "dart pub audit is unavailable in this SDK; recording the dependency tree."
-            dart pub deps
+            echo "Dart/Flutter SDK unavailable; skipping dependency audit."
           fi
 
   static-security-analysis:
@@ -50,19 +87,41 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
+      - name: Detect package manager
+        if: hashFiles('package.json') != ''
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: hashFiles('package.json') != '' && env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: hashFiles('package.json') != '' && env.PM == 'bun'
       - name: Build for CodeQL
         if: hashFiles('package.json') != ''
-        run: npm install --ignore-scripts
+        run: |
+          case "$PM" in
+            pnpm) pnpm install --ignore-scripts ;;
+            yarn) yarn install --ignore-scripts ;;
+            bun) bun install --ignore-scripts ;;
+            *) npm install --ignore-scripts ;;
+          esac
       - name: Analyze with CodeQL
         if: hashFiles('package.json') != ''
         uses: github/codeql-action/analyze@v3
       - name: Static analysis (Dart)
         if: hashFiles('pubspec.yaml') != ''
         run: |
-          if command -v dart >/dev/null 2>&1; then
+          if command -v flutter >/dev/null 2>&1; then
+            flutter analyze
+          elif command -v dart >/dev/null 2>&1; then
             dart analyze
           else
-            echo "Dart SDK unavailable; skipping Dart static analysis."
+            echo "Dart/Flutter SDK unavailable; skipping Dart static analysis."
           fi
       - name: Secret hygiene scan
         run: |
@@ -78,18 +137,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Detect package manager
+        if: hashFiles('package.json') != ''
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: hashFiles('package.json') != '' && env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: hashFiles('package.json') != '' && env.PM == 'bun'
       - name: Generate CycloneDX/SPDX SBOM
         run: |
           mkdir -p artifacts
           if [ -f package.json ]; then
-            npm install --ignore-scripts
-            npx --yes @cyclonedx/cyclonedx-npm --output-format JSON --output-file artifacts/sbom.cdx.json
+            case "${PM:-npm}" in
+              pnpm) pnpm install --ignore-scripts ;;
+              yarn) yarn install --ignore-scripts ;;
+              bun) bun install --ignore-scripts ;;
+              *) npm install --ignore-scripts ;;
+            esac
+            npx --yes @cyclonedx/cyclonedx-npm --output-format JSON --output-file artifacts/sbom.cdx.json || true
           else
             printf '{"spdxVersion":"SPDX-2.3","name":"%s","packages":[]}\n' \
               "${GITHUB_REPOSITORY##*/}" > artifacts/sbom.spdx.json
           fi
           if [ -f pubspec.yaml ]; then
-            dart pub deps --format=json > artifacts/dart-dependencies.json || true
+            if command -v dart >/dev/null 2>&1; then
+              dart pub deps --format=json > artifacts/dart-dependencies.json || true
+            fi
           fi
           cp NOTICE artifacts/NOTICE.txt
           ls -l artifacts

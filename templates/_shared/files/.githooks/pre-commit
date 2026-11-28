@@ -4,9 +4,40 @@ set -eu
 sh scripts/validate-docs.sh
 sh scripts/check-docs.sh
 
-if [ -f package.json ] && command -v node >/dev/null 2>&1; then
-  npm run lint --if-present
-  npm run format:check --if-present
-elif command -v dart >/dev/null 2>&1 && [ -d lib ]; then
-  dart format --set-exit-if-changed lib test
+if [ -f pubspec.yaml ]; then
+  if command -v dart >/dev/null 2>&1; then
+    dart format --output=none --set-exit-if-changed .
+  else
+    echo "dart not found; skipping dart format."
+  fi
+  if command -v flutter >/dev/null 2>&1; then
+    flutter analyze
+  else
+    echo "flutter not found; skipping flutter analyze."
+  fi
+elif [ -f package.json ] && command -v node >/dev/null 2>&1; then
+  if [ -f pnpm-lock.yaml ]; then
+    PM=pnpm
+  elif [ -f yarn.lock ]; then
+    PM=yarn
+  elif [ -f bun.lockb ] || [ -f bun.lock ]; then
+    PM=bun
+  else
+    PM=npm
+  fi
+
+  has_script() {
+    script_name="$1"
+    node -e "var s=require('./package.json').scripts||{};process.exit(Object.prototype.hasOwnProperty.call(s,process.argv[1])?0:1)" "$script_name"
+  }
+
+  if has_script lint; then
+    "$PM" run lint
+  fi
+  if has_script typecheck; then
+    "$PM" run typecheck
+  fi
+  if has_script format:check; then
+    "$PM" run format:check
+  fi
 fi

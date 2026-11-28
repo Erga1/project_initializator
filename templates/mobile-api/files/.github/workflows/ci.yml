@@ -14,15 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate docs (strict)
-        run: STRICT=1 ./scripts/validate-docs.sh
-      - name: Conventional PR title
+      - name: Validate documentation (strict)
+        run: STRICT=1 sh scripts/validate-docs.sh
+      - name: Validate pull request title as a Conventional Commit
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
-          bash scripts/check-commit-msg.sh "$RUNNER_TEMP/pr-title.txt"
+          title_file="$(mktemp)"
+          printf '%s\n' "$PR_TITLE" > "$title_file"
+          sh scripts/check-commit-msg.sh "$title_file"
+          rm -f "$title_file"
+      - name: Block ephemeral session handoffs on pushes to main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: MAIN=1 STRICT=1 sh scripts/validate-docs.sh
 
   static-analysis:
     name: Static analysis & secret hygiene
@@ -36,11 +41,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npm install
-      - run: npm run prisma:generate
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
+      - name: Detect package manager
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: env.PM == 'bun'
+      - name: Install dependencies
+        run: |
+          case "$PM" in
+            pnpm) pnpm install ;;
+            yarn) yarn install ;;
+            bun) bun install ;;
+            *) npm install ;;
+          esac
+      - run: ${{ env.PM }} run prisma:generate
+      - run: ${{ env.PM }} run lint
+      - run: ${{ env.PM }} run format:check
+      - run: ${{ env.PM }} run typecheck
       - name: Secret hygiene scan
         run: |
           if git grep -nE '(JWT_ACCESS_SECRET|DATABASE_URL|api[_-]?key)[[:space:]]*=[[:space:]]*[^[:space:]#]' -- . ':!.env.example' ':!*.md'; then
@@ -60,12 +85,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npm install
-      - run: npm run prisma:generate
-      - run: npm test
-      - run: npm run test:cov
-      - run: npm run test:e2e
-      - run: npm run build
+      - name: Detect package manager
+        run: |
+          if [ -f pnpm-lock.yaml ]; then PM=pnpm
+          elif [ -f yarn.lock ]; then PM=yarn
+          elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun
+          else PM=npm
+          fi
+          echo "PM=$PM" >> "$GITHUB_ENV"
+      - name: Enable Corepack
+        if: env.PM != 'npm' && env.PM != 'bun'
+        run: corepack enable
+      - uses: oven-sh/setup-bun@v2
+        if: env.PM == 'bun'
+      - name: Install dependencies
+        run: |
+          case "$PM" in
+            pnpm) pnpm install ;;
+            yarn) yarn install ;;
+            bun) bun install ;;
+            *) npm install ;;
+          esac
+      - run: ${{ env.PM }} run prisma:generate
+      - run: ${{ env.PM }} run test
+      - run: ${{ env.PM }} run test:cov
+      - run: ${{ env.PM }} run test:e2e
+      - run: ${{ env.PM }} run build
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
         with:
