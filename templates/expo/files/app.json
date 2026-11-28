@@ -6,11 +6,26 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f8fafc"
+    },
     "ios": {
-      "bundleIdentifier": "com.example.{{identifier}}"
+      "bundleIdentifier": "com.example.{{identifier}}",
+      "supportsTablet": true
     },
     "android": {
-      "package": "com.example.{{identifier}}"
+      "package": "com.example.{{identifier}}",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#f8fafc"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
     },
     "plugins": ["expo-router"]
   }

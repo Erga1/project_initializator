@@ -17,6 +17,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm install
+      - run: bash scripts/validate-docs.sh
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck --if-present
