@@ -240,6 +240,29 @@ function resolveLanguage(config, requested, templateName) {
   return match;
 }
 
+function validateTemplateLanguage(templateName, language) {
+  const selected = listTemplates().find((item) => item.name === templateName);
+  if (!selected) {
+    throw new Error(
+      `Unknown template '${templateName}'. Run init-proj --list to see available templates.`,
+    );
+  }
+
+  if (language === undefined || language === null || language === '') {
+    return selected.languages.length === 1 ? selected.languages[0] : undefined;
+  }
+
+  const match = selected.languages.find(
+    (item) => languageSlug(item) === languageSlug(language),
+  );
+  if (!match) {
+    throw new Error(
+      `'${templateName}' does not support '${language}'. Supported language(s): ${selected.languages.join(', ')}.`,
+    );
+  }
+  return match;
+}
+
 function commandExists(command) {
   const probe = process.platform === 'win32' ? 'where' : 'which';
   return spawnSync(probe, [command], { stdio: 'ignore' }).status === 0;
@@ -459,14 +482,11 @@ async function collectInteractive(values, templates) {
     );
   }
 
+  const validatedLanguage = validateTemplateLanguage(values.template, values.language);
+  if (validatedLanguage) values.language = validatedLanguage;
   const selected = templates.find((template) => template.name === values.template);
-  if (!selected) {
-    throw new Error(
-      `Unknown template '${values.template}'. Run init-proj --list to see available templates.`,
-    );
-  }
 
-  if (!values.language && selected.languages.length > 1) {
+  if (!values.language) {
     values.language = check(
       await prompts.select({
         message: `Which language should ${selected.framework} use?`,
@@ -716,6 +736,8 @@ async function main(argv = process.argv.slice(2)) {
     values.install = values.install ?? true;
   }
 
+  validateTemplateLanguage(values.template, values.language);
+
   generateProject({
     ...values,
     cwd: values.cwd,
@@ -741,4 +763,5 @@ module.exports = {
   parseArgs,
   resolveLanguage,
   validateProjectName,
+  validateTemplateLanguage,
 };
