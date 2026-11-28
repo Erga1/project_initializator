@@ -855,6 +855,20 @@ test('generated governance scripts run cleanly under POSIX sh', () => {
     stdio: 'pipe',
   });
   execFileSync('sh', ['scripts/check-docs.sh'], { cwd: destination, stdio: 'pipe' });
+
+  const setup = fs.readFileSync(path.join(destination, 'scripts/setup.sh'), 'utf8');
+  assert.match(setup, /node scripts\/setup-hooks\.cjs/);
+  assert.match(setup, /git config core\.hooksPath \.githooks/);
+  assertExecutable(path.join(destination, 'scripts/setup-hooks.cjs'));
+  execFileSync('sh', ['scripts/setup.sh'], { cwd: destination, stdio: 'pipe' });
+  assert.equal(
+    execFileSync('git', ['config', 'core.hooksPath'], {
+      cwd: destination,
+      encoding: 'utf8',
+    }).trim(),
+    '.githooks',
+  );
+
   execFileSync('sh', ['scripts/validate-docs.sh'], {
     cwd: destination,
     env: { ...process.env, MAIN: '1', STRICT: '1' },
