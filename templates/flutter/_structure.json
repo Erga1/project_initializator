@@ -3,13 +3,39 @@
   "projectType": "mobile",
   "languages": ["Dart"],
   "ecosystem": "dart",
-  "description": "Flutter app for iOS and Android with strict analysis, tests, and CI (needs the Flutter SDK)",
+  "description": "Flutter app with clean feature-first architecture, strict analysis, tests, and CI (needs the Flutter SDK)",
+  "extends": "_shared",
+  "directories": [
+    "lib/core/config",
+    "lib/core/error",
+    "lib/core/network",
+    "lib/core/router",
+    "lib/core/theme",
+    "lib/core/utils",
+    "lib/features/home/data/datasources",
+    "lib/features/home/data/models",
+    "lib/features/home/data/repositories",
+    "lib/features/home/domain/entities",
+    "lib/features/home/domain/repositories",
+    "lib/features/home/domain/usecases",
+    "lib/features/home/presentation/pages",
+    "lib/features/home/presentation/widgets",
+    "lib/features/home/presentation/controllers",
+    "lib/shared/widgets",
+    "test/unit",
+    "test/widget"
+  ],
   "rules": {
     "requires": [
-      { "command": "flutter", "hint": "install the Flutter SDK: https://docs.flutter.dev/get-started/install" }
+      {
+        "command": "flutter",
+        "hint": "install the Flutter SDK: https://docs.flutter.dev/get-started/install"
+      }
     ]
   },
-  "bootstrap": ["flutter create --project-name {{dartName}} --org com.example --platforms=android,ios ."],
+  "bootstrap": [
+    "flutter create --project-name {{dartName}} --org com.example --platforms=android,ios ."
+  ],
   "postInstall": ["flutter pub add dio", "flutter pub get"],
   "nextSteps": [
     "cd {{projectName}}",
