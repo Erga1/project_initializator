@@ -18,9 +18,9 @@ What was done and why.
 
 ## Verification results
 
-| Command | Result |
-| --- | --- |
-| ... | pass / fail / skipped (reason) |
+| Command | Result                         |
+| ------- | ------------------------------ |
+| ...     | pass / fail / skipped (reason) |
 
 ## Decisions and rationale
 

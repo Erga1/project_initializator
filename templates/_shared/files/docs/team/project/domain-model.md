@@ -7,11 +7,11 @@ owner would recognize; keep transport and database details out.
 
 ## Core concepts
 
-| Concept | Definition | Invariants |
-| --- | --- | --- |
-| User | An identity that can authenticate and own resources. | Unique identifier; one active account per email. |
-| Session / Token | A credential granting time-limited access. | Expires; can be revoked. |
-| Device | A registered client belonging to a user. | Belongs to exactly one user. |
+| Concept         | Definition                                           | Invariants                                       |
+| --------------- | ---------------------------------------------------- | ------------------------------------------------ |
+| User            | An identity that can authenticate and own resources. | Unique identifier; one active account per email. |
+| Session / Token | A credential granting time-limited access.           | Expires; can be revoked.                         |
+| Device          | A registered client belonging to a user.             | Belongs to exactly one user.                     |
 
 ## Relationships
 

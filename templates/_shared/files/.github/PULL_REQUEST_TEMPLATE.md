@@ -4,13 +4,13 @@ What changed and why? Link the `TASK.md` item.
 
 ## Verification
 
-| Command | Result |
-| --- | --- |
-| lint | |
-| format check | |
-| type check | |
-| tests | |
-| `bash scripts/validate-docs.sh` | |
+| Command                         | Result |
+| ------------------------------- | ------ |
+| lint                            |        |
+| format check                    |        |
+| type check                      |        |
+| tests                           |        |
+| `bash scripts/validate-docs.sh` |        |
 
 ## Checklist
 

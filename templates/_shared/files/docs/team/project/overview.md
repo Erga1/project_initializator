@@ -18,9 +18,9 @@ architecture and module docs for detail.
 
 ## Glossary
 
-| Term | Meaning |
-| --- | --- |
-| Domain | A business area with its own language and rules. |
+| Term    | Meaning                                           |
+| ------- | ------------------------------------------------- |
+| Domain  | A business area with its own language and rules.  |
 | Feature | A cohesive slice of behavior owned by one module. |
 
 ## Quick start

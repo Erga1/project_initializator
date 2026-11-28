@@ -26,11 +26,7 @@ export function ExampleList() {
       <h2 id="examples-heading">Examples</h2>
       <div className="card-grid">
         {items.map((item) => (
-          <Card
-            key={item.id}
-            title={item.title}
-            description={truncate(item.description, 72)}
-          >
+          <Card key={item.id} title={item.title} description={truncate(item.description, 72)}>
             <p className="card-meta">Updated {formatDate(item.updatedAt)}</p>
           </Card>
         ))}

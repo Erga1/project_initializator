@@ -17,9 +17,9 @@ _Local-only snapshot. Ignored by Git._
 
 ## Verification
 
-| Command | Result |
-| --- | --- |
-| ... | pass / fail / skipped |
+| Command | Result                |
+| ------- | --------------------- |
+| ...     | pass / fail / skipped |
 
 ## Open questions
 

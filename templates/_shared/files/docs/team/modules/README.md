@@ -5,9 +5,9 @@ Each feature or module gets one page. Copy `module-name.md` (or
 
 ## Index
 
-| Module | Purpose | Owner | Status |
-| --- | --- | --- | --- |
-| Example | Replace with the first implemented feature. | TBD | Planned |
+| Module  | Purpose                                     | Owner | Status  |
+| ------- | ------------------------------------------- | ----- | ------- |
+| Example | Replace with the first implemented feature. | TBD   | Planned |
 
 ## Rules
 

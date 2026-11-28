@@ -10,9 +10,9 @@ What capability does this module provide and to whom?
 
 ## Public interface
 
-| Export / route | Input | Output | Notes |
-| --- | --- | --- | --- |
-| TBD | TBD | TBD | Describe contracts and errors. |
+| Export / route | Input | Output | Notes                          |
+| -------------- | ----- | ------ | ------------------------------ |
+| TBD            | TBD   | TBD    | Describe contracts and errors. |
 
 ## Dependencies
 

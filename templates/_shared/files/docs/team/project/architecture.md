@@ -11,13 +11,13 @@
 
 ## Layers
 
-| Layer | Typical location | Responsibility |
-| --- | --- | --- |
-| Entry point | `src/main.*`, `src/app.*`, `src/app/` routes | Bootstrap, routing, middleware, shutdown |
-| Presentation | `src/features/*/components`, `src/pages/`, `lib/*/presentation` | UI and request/response handling |
-| Application | services, controllers, hooks, use cases | Orchestrate domain behavior |
-| Domain | entities, types, repositories/interfaces | Business rules and vocabulary |
-| Infrastructure | `src/shared/`, `src/common/`, `src/lib/`, `prisma/` | API clients, persistence, config, logging |
+| Layer          | Typical location                                                | Responsibility                            |
+| -------------- | --------------------------------------------------------------- | ----------------------------------------- |
+| Entry point    | `src/main.*`, `src/app.*`, `src/app/` routes                    | Bootstrap, routing, middleware, shutdown  |
+| Presentation   | `src/features/*/components`, `src/pages/`, `lib/*/presentation` | UI and request/response handling          |
+| Application    | services, controllers, hooks, use cases                         | Orchestrate domain behavior               |
+| Domain         | entities, types, repositories/interfaces                        | Business rules and vocabulary             |
+| Infrastructure | `src/shared/`, `src/common/`, `src/lib/`, `prisma/`             | API clients, persistence, config, logging |
 
 ## Request flow
 

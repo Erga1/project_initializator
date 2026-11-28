@@ -29,7 +29,10 @@ export function createApiClient(options = {}) {
   const baseUrl = (options.baseUrl ?? env.apiUrl).replace(/\/+$/, '');
   const fetchImpl = options.fetch ?? fetch;
 
-  /** @param {string} path @param {object} [requestOptions] */
+  /**
+   * @param {string} path
+   * @param {object} [requestOptions]
+   */
   async function request(path, requestOptions = {}) {
     const { method = 'GET', body, headers = {}, signal } = requestOptions;
 

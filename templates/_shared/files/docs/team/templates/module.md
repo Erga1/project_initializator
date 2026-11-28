@@ -11,8 +11,8 @@ What capability does this module provide?
 ## Public interface
 
 | Export / route | Input | Output | Notes |
-| --- | --- | --- | --- |
-| ... | ... | ... | ... |
+| -------------- | ----- | ------ | ----- |
+| ...            | ...   | ...    | ...   |
 
 ## Dependencies
 

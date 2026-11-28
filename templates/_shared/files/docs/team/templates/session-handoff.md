@@ -10,9 +10,9 @@
 
 ## Verification
 
-| Command | Result |
-| --- | --- |
-| ... | pass / fail / skipped (reason) |
+| Command | Result                         |
+| ------- | ------------------------------ |
+| ...     | pass / fail / skipped (reason) |
 
 ## Documentation updated
 

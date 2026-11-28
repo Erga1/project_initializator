@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server.js';
 import type { HealthResponse } from '../../../types';
 import { env } from '../../../lib/env';
 

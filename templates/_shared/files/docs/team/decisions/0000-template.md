@@ -27,8 +27,8 @@ State the decision in one clear sentence, then explain the chosen approach.
 ## Alternatives considered
 
 | Option | Reason not chosen |
-| --- | --- |
-| ... | ... |
+| ------ | ----------------- |
+| ...    | ...               |
 
 ## Verification
 

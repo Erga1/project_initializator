@@ -5,11 +5,11 @@ Every runbook must be executable by an on-call engineer who did not write the co
 
 ## Index
 
-| Runbook | Purpose | Owner |
-| --- | --- | --- |
-| Deployment | `docs/team/runbooks/deployment.md` — create when the deployment target is chosen. | TBD |
-| Incident response | `docs/team/runbooks/incident-response.md` — create before the first release. | TBD |
-| Backup / restore | `docs/team/runbooks/backup-restore.md` — create when persistent data is introduced. | TBD |
+| Runbook           | Purpose                                                                             | Owner |
+| ----------------- | ----------------------------------------------------------------------------------- | ----- |
+| Deployment        | `docs/team/runbooks/deployment.md` — create when the deployment target is chosen.   | TBD   |
+| Incident response | `docs/team/runbooks/incident-response.md` — create before the first release.        | TBD   |
+| Backup / restore  | `docs/team/runbooks/backup-restore.md` — create when persistent data is introduced. | TBD   |
 
 ## Standard structure
 

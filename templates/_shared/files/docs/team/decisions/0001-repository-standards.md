@@ -38,11 +38,11 @@ Every generated repository includes:
 
 ## Alternatives considered
 
-| Option | Reason not chosen |
-| --- | --- |
-| Per-tool agent instruction files with independent rules | Rules drift between agents. |
-| Track all docs, including agent scratchpads | Local state leaks into team history. |
-| CI-only checks | Feedback arrives too late. |
+| Option                                                  | Reason not chosen                    |
+| ------------------------------------------------------- | ------------------------------------ |
+| Per-tool agent instruction files with independent rules | Rules drift between agents.          |
+| Track all docs, including agent scratchpads             | Local state leaks into team history. |
+| CI-only checks                                          | Feedback arrives too late.           |
 
 ## Verification
 

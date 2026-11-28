@@ -3,9 +3,9 @@
 This repository uses a **dual-tier documentation system** with a strict boundary between shared
 knowledge and local working state.
 
-| Tier | Location | Tracked in Git? | Audience |
-| --- | --- | --- | --- |
-| 1 — Team | `docs/team/` | Yes, synced with the team | All humans and agents |
+| Tier      | Location      | Tracked in Git?                 | Audience                    |
+| --------- | ------------- | ------------------------------- | --------------------------- |
+| 1 — Team  | `docs/team/`  | Yes, synced with the team       | All humans and agents       |
 | 2 — Local | `docs/local/` | Only `README.md` and `.gitkeep` | One developer / one machine |
 
 ## Tier 1 — `docs/team/`

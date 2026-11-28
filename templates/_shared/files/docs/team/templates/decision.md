@@ -21,8 +21,8 @@ State the chosen approach clearly.
 ## Alternatives considered
 
 | Option | Reason not chosen |
-| --- | --- |
-| ... | ... |
+| ------ | ----------------- |
+| ...    | ...               |
 
 ## Verification
 

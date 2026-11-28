@@ -4,9 +4,9 @@ Catalog every external system and how the application talks to it. Never store c
 
 ## Template
 
-| Integration | Purpose | Protocol / client | Configuration keys | Failure behavior | Owner |
-| --- | --- | --- | --- | --- | --- |
-| Example API | Describe the capability | HTTP via shared client | `EXAMPLE_API_BASE_URL`, `EXAMPLE_API_TOKEN` | Retry with backoff, then typed error | TBD |
+| Integration | Purpose                 | Protocol / client      | Configuration keys                          | Failure behavior                     | Owner |
+| ----------- | ----------------------- | ---------------------- | ------------------------------------------- | ------------------------------------ | ----- |
+| Example API | Describe the capability | HTTP via shared client | `EXAMPLE_API_BASE_URL`, `EXAMPLE_API_TOKEN` | Retry with backoff, then typed error | TBD   |
 
 ## Rules
 
