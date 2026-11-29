@@ -24,11 +24,24 @@ Node-based templates also receive Prettier, Husky, lint-staged, EditorConfig, Gi
 
 ## Install the CLI
 
-Node.js 18.17 or newer is required. Generated projects expect Node.js 20 or newer (`.nvmrc` selects 22).
+Node.js 18.17 or newer is required to run the CLI. Generated projects expect Node.js 20 or newer (`.nvmrc` selects 22).
+
+Install `@erga/init-proj` globally to access `init-proj` from any directory:
 
 ```sh
-npm install
-npm link
+npm install -g @erga/init-proj
+```
+
+Alternatively, install it locally in your project:
+
+```sh
+npm install @erga/init-proj
+```
+
+After installation, run the CLI using the `init-proj` command:
+
+```sh
+init-proj
 ```
 
 ## Usage

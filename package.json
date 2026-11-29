@@ -1,11 +1,14 @@
 {
-  "name": "init-proj",
+  "name": "@erga/init-proj",
   "version": "0.4.0",
   "description": "Configuration-driven project scaffolder: web, backend, and mobile templates with per-framework language rules",
   "license": "MIT",
   "engines": {
     "node": ">=18.17"
   },
+  "publishConfig": {
+  "access": "public"
+},
   "bin": {
     "init-proj": "./bin/index.js"
   },
