@@ -18,13 +18,26 @@ test('root CI workflow checks supported Node versions and the published tarball'
   assert.match(ci, /init-proj" --list/);
 });
 
-test('root publish workflow gates npm releases on version tags', () => {
+test('root publish workflow publishes from main with npm OIDC trusted publishing', () => {
   const publish = read(path.join('.github', 'workflows', 'publish.yml'));
-  assert.match(publish, /tags: \['v\*'\]/);
+  assert.match(publish, /branches: \[main\]/);
+  for (const changedPath of ['bin/**', 'templates/**', 'scripts/**', 'package.json']) {
+    assert.ok(publish.includes(changedPath), `missing path filter: ${changedPath}`);
+  }
+  assert.match(publish, /type: choice/);
   assert.match(publish, /id-token: write/);
-  assert.match(publish, /does not match package version/);
-  assert.match(publish, /npm publish --provenance --access public/);
-  assert.match(publish, /NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/);
+  assert.match(publish, /contents: write/);
+  assert.match(publish, /actions\/checkout@v6/);
+  assert.match(publish, /actions\/setup-node@v6/);
+  assert.match(publish, /node-version: '24'/);
+  assert.match(publish, /11\.5\.1/);
+  assert.match(publish, /npm test/);
+  assert.match(publish, /node scripts\/sync-templates-meta\.cjs/);
+  assert.match(publish, /newTemplates\.length \? 'minor' : 'patch'/);
+  assert.match(publish, /npm publish --access public/);
+  assert.match(publish, /\[skip ci\]/);
+  assert.match(publish, /gh release create "v\$\{VERSION\}" --generate-notes/);
+  assert.doesNotMatch(publish, /NPM_TOKEN|NODE_AUTH_TOKEN/);
 });
 
 test('dependabot keeps npm and GitHub Actions dependencies current', () => {
