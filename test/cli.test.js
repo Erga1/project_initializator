@@ -1267,4 +1267,5 @@ test('publish workflow uses npm OIDC trusted publishing without token secrets', 
   assert.match(workflow, /npm test/);
   assert.match(workflow, /npm publish --access public/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  assert.doesNotMatch(workflow, /registry-url/);
 });

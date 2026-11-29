@@ -46,7 +46,8 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
+          # No registry auth setup here: OIDC Trusted Publishing needs a clean
+          # npm config, otherwise a token placeholder overrides the exchange.
           package-manager-cache: false
 
       - name: Ensure npm 11.5.1 or newer

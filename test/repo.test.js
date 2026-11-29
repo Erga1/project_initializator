@@ -38,6 +38,9 @@ test('root publish workflow publishes from main with npm OIDC trusted publishing
   assert.match(publish, /\[skip ci\]/);
   assert.match(publish, /gh release create "v\$\{VERSION\}" --generate-notes/);
   assert.doesNotMatch(publish, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  // registry-url makes setup-node write an .npmrc with a fake NODE_AUTH_TOKEN,
+  // which stops npm from using OIDC Trusted Publishing.
+  assert.doesNotMatch(publish, /registry-url/);
 });
 
 test('dependabot keeps npm and GitHub Actions dependencies current', () => {
