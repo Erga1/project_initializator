@@ -261,7 +261,7 @@ function loadConfig(name, seen = new Set(), structure = 'deep') {
   const merged = {
     ...parent,
     ...config,
-    name: config.name || entryNameFromPath(name),
+    name: config.name || name,
     displayName: config.displayName || config.framework || parent.displayName || config.name || name,
     category: config.category || config.projectType || parent.category || 'other',
     languages,
@@ -304,8 +304,9 @@ function resolveLanguage(config, requested, templateName) {
     (language) => languageSlug(language) === languageSlug(requested),
   );
   if (!match) {
+    const supported = config.languages.map((language) => displayLanguage(config, language));
     throw new Error(
-      `'${templateName}' does not support ${requested}. Supported language(s): ${config.languages.join(', ')}.`,
+      `'${templateName}' does not support ${requested}. Supported language(s): ${supported.join(', ')}.`,
     );
   }
   return match;
@@ -319,13 +320,12 @@ function validateTemplateLanguage(templateName, language) {
     );
   }
 
+  const available = selected.languageIds || selected.languages.map(languageSlug);
   if (language === undefined || language === null || language === '') {
-    return selected.languages.length === 1 ? selected.languages[0] : undefined;
+    return available.length === 1 ? available[0] : undefined;
   }
 
-  const match = selected.languages.find(
-    (item) => languageSlug(item) === languageSlug(language),
-  );
+  const match = available.find((item) => languageSlug(item) === languageSlug(language));
   if (!match) {
     throw new Error(
       `'${templateName}' does not support '${language}'. Supported language(s): ${selected.languages.join(', ')}.`,
@@ -343,7 +343,7 @@ function missingRequirements(config, exists = commandExists) {
   return ((config.rules && config.rules.requires) || []).filter((item) => !exists(item.command));
 }
 
-function buildVariables({ projectName, pm, language, structure }) {
+function buildVariables({ projectName, pm, language, languageLabel }) {
   const words = projectName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
