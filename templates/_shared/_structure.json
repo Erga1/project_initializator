@@ -21,6 +21,22 @@
     "docs/local/agent-context/sessions",
     "scripts"
   ],
+  "structures": {
+    "light": {
+      "excludeFiles": ["docs/team"],
+      "excludeDirectories": [
+        "docs/team",
+        "docs/team/project",
+        "docs/team/conventions",
+        "docs/team/decisions",
+        "docs/team/modules",
+        "docs/team/runbooks",
+        "docs/team/solutions",
+        "docs/team/workflows",
+        "docs/team/templates"
+      ]
+    }
+  },
   "postInstall": ["{{pm}} install"],
   "audit": "{{pm}} audit",
   "nextSteps": ["cd {{projectName}}", "sh scripts/setup.sh", "{{pm}} run dev"]

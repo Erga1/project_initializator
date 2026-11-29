@@ -4,6 +4,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+structure=deep
+if [ -f scripts/structure.env ]; then
+  . ./scripts/structure.env
+  structure="${PROJECT_STRUCTURE:-$structure}"
+fi
+
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "No Git repository found; skipping documentation check."
   exit 0
@@ -27,7 +33,7 @@ for required in TASK.md CHANGELOG.md; do
   fi
 done
 
-if printf '%s\n' "$code_change" | grep -qE '^src/|^lib/'; then
+if [ "$structure" = deep ] && printf '%s\n' "$code_change" | grep -qE '^src/|^lib/'; then
   if ! printf '%s\n' "$staged" | grep -q '^docs/team/'; then
     echo "Documentation check failed: source changed but docs/team/ was not updated." >&2
     missing=1
