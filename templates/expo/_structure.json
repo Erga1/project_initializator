@@ -1,7 +1,17 @@
 {
+  "name": "expo",
+  "displayName": "Expo (React Native)",
   "framework": "React Native + Expo",
   "projectType": "mobile",
-  "languages": ["TypeScript", "JavaScript"],
+  "category": "mobile",
+  "languages": ["typescript", "javascript"],
+  "languageLabels": {
+    "typescript": "TypeScript",
+    "javascript": "JavaScript"
+  },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "Expo Router app with feature modules, shared UI, validated config, tests, linting, and CI",
   "extends": "_shared",
   "exclude": ["Dockerfile", ".dockerignore"],

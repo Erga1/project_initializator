@@ -3,23 +3,42 @@
   "version": "0.4.0",
   "description": "Configuration-driven project scaffolder: web, backend, and mobile templates with per-framework language rules",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Erga1/project_initializator.git"
+  },
+  "homepage": "https://github.com/Erga1/project_initializator#readme",
+  "bugs": {
+    "url": "https://github.com/Erga1/project_initializator/issues"
+  },
   "engines": {
     "node": ">=18.17"
   },
   "publishConfig": {
-  "access": "public"
-},
+    "access": "public"
+  },
   "bin": {
     "init-proj": "./bin/index.js"
   },
   "files": [
-    "bin",
-    "templates",
-    "README.md"
+    "bin/",
+    "templates/",
+    "README.md",
+    "LICENSE"
+  ],
+  "initProjTemplates": [
+    "expo",
+    "flutter",
+    "mobile-api",
+    "nest-prisma",
+    "node-express",
+    "react-next",
+    "react-vite"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check bin/index.js && node --test test/*.test.js"
+    "check": "node --check bin/index.js && node --test test/*.test.js",
+    "sync:templates": "node scripts/sync-templates-meta.cjs"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0"

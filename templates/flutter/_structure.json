@@ -1,7 +1,16 @@
 {
+  "name": "flutter",
+  "displayName": "Flutter",
   "framework": "Flutter",
   "projectType": "mobile",
-  "languages": ["Dart"],
+  "category": "mobile",
+  "languages": ["dart"],
+  "languageLabels": {
+    "dart": "Dart"
+  },
+  "defaultLanguage": "dart",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "npm",
   "ecosystem": "dart",
   "description": "Flutter app with clean feature-first architecture, strict analysis, tests, and CI (needs the Flutter SDK)",
   "extends": "_shared",

@@ -1,7 +1,17 @@
 {
+  "name": "react-next",
+  "displayName": "React + Next.js",
   "framework": "React + Next.js",
   "projectType": "frontend",
-  "languages": ["TypeScript", "JavaScript"],
+  "category": "frontend",
+  "languages": ["typescript", "javascript"],
+  "languageLabels": {
+    "typescript": "TypeScript",
+    "javascript": "JavaScript"
+  },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "App Router full-stack web app with layered features, validated config, tests, security headers, and standalone Docker image",
   "extends": "_shared",
   "directories": [

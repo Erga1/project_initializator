@@ -1,6 +1,17 @@
 {
+  "name": "_shared",
+  "displayName": "Shared enterprise baseline",
   "framework": "shared",
+  "projectType": "shared",
+  "category": "shared",
   "description": "Shared governance, docs, automation, Git hooks, CI, and Docker baseline",
+  "languages": ["javascript"],
+  "languageLabels": {
+    "javascript": "JavaScript"
+  },
+  "defaultLanguage": "javascript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "npm",
   "directories": [
     ".githooks",
     ".github",

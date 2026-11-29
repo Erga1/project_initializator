@@ -2,11 +2,15 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, execSync, spawnSync } = require('node:child_process');
 
 const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
-const STRUCTURES = ['deep', 'light'];
+const UPDATE_TIMEOUT_MS = 1500;
+const UPDATE_CACHE_TTL_MS = 60 * 60 * 1000;
+const NPM_REGISTRY = 'https://registry.npmjs.org';
+const SELF_PACKAGE_NAME = '@erga/init-proj';
 const PROJECT_TYPE_LABELS = {
   backend: 'Backend API',
   frontend: 'Frontend web application',
@@ -80,31 +84,38 @@ function resolveStructure(requested) {
 }
 
 function templatesRoot() {
-  return path.resolve(__dirname, '..', 'templates');
+  const override = process.env.INIT_PROJ_TEMPLATES_DIR;
+  return path.resolve(override || path.join(__dirname, '..', 'templates'));
 }
 
-function usage() {
+function usage(templates = []) {
+  const sample = templates[0];
+  const sampleLanguage = sample
+    ? languageSlug(sample.languageIds?.[0] || sample.languages?.[0] || '')
+    : '';
+  const sampleLine = sample
+    ? `\n  init-proj ${sample.name} my-project --lang ${sampleLanguage} --pm ${sample.defaultPackageManager || 'npm'}`
+    : '\n  init-proj <template> <project-name> --lang <language> --pm <manager>';
+
   return `Usage: init-proj <template> <project-name> [options]
 
 Options:
-  --lang <language>    typescript (ts), javascript (js), dart, ... (must be supported by the template)
-  --pm <manager>       npm, pnpm, yarn, or bun (also: --pm=pnpm)
-  --structure <name>   deep (full governance and agent rules) or light (minimal rules)
-  --git / --no-git     Initialize or skip a Git repository
-  --install            Install dependencies without asking
-  --no-install         Skip dependency installation and post-install commands
-  -y, --yes            Non-interactive mode; required arguments are still needed
-  --list               List templates with their supported languages and rules
-  -h, --help           Show this help
+  --lang <language>       Language supported by the selected template (aliases: ts, js)
+  --pm <manager>          npm, pnpm, yarn, or bun (also: --pm=pnpm)
+  --git / --no-git        Initialize or skip a Git repository
+  --install               Install dependencies without asking
+  --no-install            Skip dependency installation and post-install commands
+  -y, --yes               Non-interactive mode; required arguments are still needed
+  --list, --list-templates
+                          List all locally available templates
+  update, --update        Update the CLI to the latest published version
+  --check-update          Check for a newer version without installing it
+  --no-update-check       Skip the automatic update check for this run
+  -h, --help              Show this help
 
 Examples:
-  init-proj
-  init-proj node-express my-api --lang ts --pm pnpm --git
-  init-proj react-next my-site --lang js
-  init-proj react-vite my-site --structure light
-  init-proj expo my-app --lang typescript --no-install
-  init-proj flutter my_app
-  init-proj nest-prisma my-api -y`;
+  init-proj${sampleLine}
+  init-proj <template> <project-name> -y`;
 }
 
 function parseArgs(argv) {
@@ -115,6 +126,9 @@ function parseArgs(argv) {
     yes: false,
     list: false,
     help: false,
+    update: false,
+    checkUpdate: false,
+    noUpdateCheck: false,
     pm: undefined,
     language: undefined,
     structure: undefined,
@@ -126,7 +140,10 @@ function parseArgs(argv) {
       result.positionals.push(...argv.slice(index + 1));
       break;
     }
-    if (arg === '--list') result.list = true;
+    if (arg === '--list' || arg === '--list-templates') result.list = true;
+    else if (arg === '--update') result.update = true;
+    else if (arg === '--check-update') result.checkUpdate = true;
+    else if (arg === '--no-update-check') result.noUpdateCheck = true;
     else if (arg === '--help' || arg === '-h') result.help = true;
     else if (arg === '--git') result.git = true;
     else if (arg === '--no-git') result.git = false;
@@ -175,6 +192,17 @@ function detectPackageManager(env = process.env) {
   return PACKAGE_MANAGERS.includes(manager) ? manager : 'npm';
 }
 
+function displayLanguage(config, language) {
+  const slug = languageSlug(language);
+  if (config && config.languageLabels && config.languageLabels[slug]) {
+    return config.languageLabels[slug];
+  }
+  return String(language || '')
+    .split(/[-_]/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
 function listTemplates() {
   const root = templatesRoot();
   return fs
@@ -183,12 +211,19 @@ function listTemplates() {
     .filter((entry) => fs.existsSync(path.join(root, entry.name, '_structure.json')))
     .map((entry) => {
       const config = loadConfig(entry.name);
+      const languageIds = config.languages.map(languageSlug);
       return {
         name: entry.name,
+        displayName: config.displayName || config.framework || entry.name,
         description: config.description || '',
-        projectType: config.projectType || 'other',
-        languages: config.languages,
-        language: config.languages[0],
+        category: config.category || config.projectType || 'other',
+        projectType: config.projectType || config.category || 'other',
+        languages: languageIds.map((id) => displayLanguage(config, id)),
+        languageIds,
+        defaultLanguage: displayLanguage(config, config.defaultLanguage || languageIds[0]),
+        packageManagers: config.packageManagers,
+        defaultPackageManager: config.defaultPackageManager || detectPackageManager(),
+        language: displayLanguage(config, languageIds[0]),
         framework: config.framework || entry.name,
         ecosystem: config.ecosystem,
       };
@@ -214,25 +249,31 @@ function loadConfig(name, seen = new Set(), structure = 'deep') {
   if (!fs.existsSync(configPath)) throw new Error(`Template '${name}' has no _structure.json.`);
 
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  const parent = config.extends ? loadConfig(config.extends, seen, structure) : {};
-  const languages = config.languages ||
-    (config.language ? [config.language] : parent.languages) || ['JavaScript'];
-  const structureConfig = {
-    ...(((parent.structures || {})[structure] || {})),
-    ...(((config.structures || {})[structure] || {})),
-  };
-  const excludedDirectories = structureConfig.excludeDirectories || [];
-  const excludedFiles = structureConfig.excludeFiles || [];
+  const parent = config.extends ? loadConfig(config.extends, seen) : {};
+  const declaredLanguages =
+    config.languages || (config.language ? [config.language] : parent.languages) || ['javascript'];
+  const languages = [...new Set(declaredLanguages.map(languageSlug))];
+  const packageManagers = [
+    ...new Set(config.packageManagers || parent.packageManagers || PACKAGE_MANAGERS),
+  ];
+  const rules = { ...(parent.rules || {}), ...(config.rules || {}) };
+  if (packageManagers.length) rules.packageManagers = packageManagers;
   const merged = {
     ...parent,
     ...config,
+    name: config.name || entryNameFromPath(name),
+    displayName: config.displayName || config.framework || parent.displayName || config.name || name,
+    category: config.category || config.projectType || parent.category || 'other',
     languages,
-    language: languages[0],
+    language: config.defaultLanguage ? languageSlug(config.defaultLanguage) : languages[0],
+    defaultLanguage: languageSlug(config.defaultLanguage || languages[0]),
+    languageLabels: { ...(parent.languageLabels || {}), ...(config.languageLabels || {}) },
+    packageManagers,
+    defaultPackageManager:
+      config.defaultPackageManager || parent.defaultPackageManager || detectPackageManager(),
     ecosystem: config.ecosystem || parent.ecosystem || 'node',
-    rules: { ...(parent.rules || {}), ...(config.rules || {}) },
-    exclude: [
-      ...new Set([...(parent.exclude || []), ...(config.exclude || []), ...excludedFiles]),
-    ],
+    rules,
+    exclude: [...new Set([...(parent.exclude || []), ...(config.exclude || [])])],
     bootstrap: [...asCommandArray(parent.bootstrap), ...asCommandArray(config.bootstrap)],
     directories: [
       ...new Set([...(parent.directories || []), ...(config.directories || [])]),

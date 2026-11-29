@@ -1,6 +1,16 @@
 {
+  "name": "mobile-api",
+  "displayName": "NestJS mobile API",
   "framework": "NestJS mobile API",
   "projectType": "backend",
+  "category": "backend",
+  "languages": ["typescript"],
+  "languageLabels": {
+    "typescript": "TypeScript"
+  },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "Production mobile backend: JWT auth, rotating refresh tokens, devices, OpenAPI 3.1 contract, structured logs, probes, graceful shutdown, hardened Docker, Prisma and PostgreSQL",
   "extends": "nest-prisma",
   "exclude": [

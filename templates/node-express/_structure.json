@@ -1,7 +1,17 @@
 {
+  "name": "node-express",
+  "displayName": "Express",
   "framework": "Express",
   "projectType": "backend",
-  "languages": ["JavaScript", "TypeScript"],
+  "category": "backend",
+  "languages": ["javascript", "typescript"],
+  "languageLabels": {
+    "javascript": "JavaScript",
+    "typescript": "TypeScript"
+  },
+  "defaultLanguage": "javascript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "Layered Express REST API with OpenAPI 3.1 contract, structured logs, probes, graceful shutdown, hardened Docker, tests, hooks, and CI",
   "extends": "_shared",
   "directories": [

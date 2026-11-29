@@ -1,7 +1,17 @@
 {
+  "name": "react-vite",
+  "displayName": "React + Vite",
   "framework": "React + Vite",
   "projectType": "frontend",
-  "languages": ["TypeScript", "JavaScript"],
+  "category": "frontend",
+  "languages": ["typescript", "javascript"],
+  "languageLabels": {
+    "typescript": "TypeScript",
+    "javascript": "JavaScript"
+  },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "React single-page app on Vite with hardened Nginx Docker image, error reporting, and accessibility baseline",
   "extends": "_shared",
   "directories": [

@@ -1,7 +1,16 @@
 {
+  "name": "nest-prisma",
+  "displayName": "NestJS + Prisma",
   "framework": "NestJS + Prisma",
   "projectType": "backend",
-  "languages": ["TypeScript"],
+  "category": "backend",
+  "languages": ["typescript"],
+  "languageLabels": {
+    "typescript": "TypeScript"
+  },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "Modular NestJS, Prisma, and PostgreSQL API with OpenAPI 3.1 contract, structured logs, liveness/readiness probes, graceful shutdown, hardened Docker, tests, hooks, and CI",
   "extends": "_shared",
   "directories": [
