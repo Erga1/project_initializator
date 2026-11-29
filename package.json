@@ -18,7 +18,7 @@
     "access": "public"
   },
   "bin": {
-    "init-proj": "./bin/index.js"
+    "init-proj": "bin/index.js"
   },
   "files": [
     "bin/",
