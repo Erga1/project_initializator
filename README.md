@@ -1,5 +1,7 @@
 # init-proj
 
+[![CI](https://github.com/Erga1/project_initializator/actions/workflows/ci.yml/badge.svg)](https://github.com/Erga1/project_initializator/actions/workflows/ci.yml)
+
 A configuration-driven project scaffolder for web, backend, and mobile projects. Templates declare which languages they support, the engine enforces those rules, and shared quality defaults (formatting, hooks, CI, dependency updates) are inherited by every template.
 
 ## Templates and compatibility rules
@@ -148,3 +150,14 @@ The generated security baseline is a starting point, not a substitute for threat
 npm test
 npm run check
 ```
+
+## CI and releases
+
+The CI workflow runs on pull requests and pushes to `main`: `npm run check` on Node 18.17, 20, and
+22, plus a packaging smoke test that inspects the `npm pack` tarball and runs the installed
+`init-proj` binary. Dependabot checks npm and GitHub Actions dependencies weekly.
+
+To publish, push a tag matching the version in `package.json` (for example, `v0.4.0`). The publish
+workflow verifies the tag, runs the checks, and publishes with npm provenance. Configure a repository
+secret named `NPM_TOKEN` with publish rights to `@erga/init-proj` before tagging; the workflow uses
+OIDC for provenance and does not store a token in the repository.
