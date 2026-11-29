@@ -75,7 +75,8 @@ The wizard asks for: project type, language, framework (filtered to that languag
 
 Options:
 
-- `--lang <language>` selects the language (`typescript`/`ts`, `javascript`/`js`, `dart`). Without it, the template's first language is used (or you are asked, interactively).
+- `--template <name>` selects the template as an alternative to the first positional argument.
+- `--lang <language>` selects the language (`typescript`/`ts`, `javascript`/`js`, `dart`). Without it, the template's default language is used (or you are asked, interactively).
 - `--pm npm|pnpm|yarn|bun` selects the package manager. Without it, the launching manager is detected, then npm.
 - `--structure deep|light` selects the governance structure. `deep` (the default) includes the full agent ruleset, team docs, and handoff workflows; `light` keeps only `AGENTS.md`, a short documentation index, and the local agent context.
 - `--git` / `--no-git` initialize or skip a repository. Git is initialized before installation so Husky can register hooks.

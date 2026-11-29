@@ -270,6 +270,8 @@ test('argument parsing supports package managers, languages, and boolean flags',
   assert.equal(parsed.language, 'typescript');
   assert.equal(parsed.git, true);
   assert.equal(parseArgs(['--lang=JS']).language, 'javascript');
+  assert.equal(parseArgs(['--template=react-vite', 'app']).template, 'react-vite');
+  assert.throws(() => parseArgs(['--template']), /requires a name/);
   assert.equal(parseArgs(['x', 'y', '--no-install']).install, false);
   assert.throws(() => parseArgs(['node-express', 'my-api', '--pm', 'invalid']), /Unsupported/);
   assert.throws(() => parseArgs(['--lang']), /requires a language/);
@@ -831,6 +833,30 @@ test('CLI lists templates with languages and rejects missing arguments without h
     () => execFileSync(process.execPath, [cli, '-y'], { encoding: 'utf8', stdio: 'pipe' }),
     /Command failed/,
   );
+});
+
+test('CLI accepts --template end to end', () => {
+  const cwd = fs.mkdtempSync(path.join(temporaryRoot, 'template-flag-'));
+  execFileSync(
+    process.execPath,
+    [
+      cli,
+      '--template',
+      'node-express',
+      'template-flag-app',
+      '--lang',
+      'js',
+      '-y',
+      '--no-install',
+      '--no-git',
+    ],
+    {
+      cwd,
+      env: { ...process.env, INIT_PROJ_UPDATE_SKIP: '1', CI: 'true' },
+      stdio: 'pipe',
+    },
+  );
+  assert.ok(fs.existsSync(path.join(cwd, 'template-flag-app', 'README.md')));
 });
 
 test('CLI rejects incompatible template and language pairs before scaffolding', () => {

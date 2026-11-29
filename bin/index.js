@@ -120,6 +120,7 @@ Available templates (discovered from templates/):
 ${templateLines}
 
 Options:
+  --template <name>       Template to scaffold (also accepted as the first positional argument)
   --lang <language>       Language supported by the selected template (aliases: ts, js)
   --pm <manager>          npm, pnpm, yarn, or bun (also: --pm=pnpm)
   --structure <name>      deep (full governance and agent rules) or light (minimal rules)
@@ -150,6 +151,7 @@ function parseArgs(argv) {
     update: false,
     checkUpdate: false,
     noUpdateCheck: false,
+    template: undefined,
     pm: undefined,
     language: undefined,
     structure: undefined,
@@ -173,7 +175,13 @@ function parseArgs(argv) {
     else if (arg === '--no-install') result.install = false;
     else if (arg === '--install') result.install = true;
     else if (arg === '--yes' || arg === '-y') result.yes = true;
-    else if (arg === '--lang' || arg === '--language') {
+    else if (arg === '--template') {
+      index += 1;
+      if (!argv[index]) throw new Error('--template requires a name.');
+      result.template = argv[index];
+    } else if (arg.startsWith('--template=')) {
+      result.template = arg.slice('--template='.length);
+    } else if (arg === '--lang' || arg === '--language') {
       index += 1;
       if (!argv[index]) throw new Error('--lang requires a language.');
       result.language = languageSlug(argv[index]);
@@ -1277,8 +1285,8 @@ async function main(argv = process.argv.slice(2)) {
   if (updateInfo && updateInfo.isNewer) printUpdateNotice(updateInfo);
 
   const values = {
-    template: options.positionals[0],
-    projectName: options.positionals[1],
+    template: options.template || options.positionals[0],
+    projectName: options.template ? options.positionals[0] : options.positionals[1],
     pm: options.pm,
     language: options.language,
     structure: options.structure,
