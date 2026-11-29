@@ -70,6 +70,7 @@ Options:
 
 - `--lang <language>` selects the language (`typescript`/`ts`, `javascript`/`js`, `dart`). Without it, the template's first language is used (or you are asked, interactively).
 - `--pm npm|pnpm|yarn|bun` selects the package manager. Without it, the launching manager is detected, then npm.
+- `--structure deep|light` selects the governance structure. `deep` (the default) includes the full agent ruleset, team docs, and handoff workflows; `light` keeps only `AGENTS.md`, a short documentation index, and the local agent context.
 - `--git` / `--no-git` initialize or skip a repository. Git is initialized before installation so Husky can register hooks.
 - `--install` / `--no-install` install without asking, or copy files only (also skips bootstrap and post-install commands).
 - `-y`, `--yes` disable prompts. Prompts are also disabled when not in a TTY or when `CI` is set.
@@ -81,9 +82,14 @@ Project names may contain letters, numbers, hyphens, and underscores. Flutter ad
 ```text
 templates/
 ├── _shared/files/                 # inherited by templates that "extend" it
+├── _shared/structures/
+│   ├── deep/files/                # full agent ruleset and docs/team/
+│   └── light/files/               # minimal agent rules and docs
+├── _shared/fragments/             # {{agentRules}} source per structure
 └── react-vite/
     ├── _structure.json            # manifest
     ├── files/                     # applied for every language
+    ├── structures/                # optional per-structure overrides
     ├── languages/
     │   ├── typescript/files/      # applied only for TypeScript
     │   └── javascript/files/      # applied only for JavaScript
@@ -91,7 +97,15 @@ templates/
         └── pnpm/files/            # applied only for that package manager
 ```
 
-Layers are applied in order: parent template, then `files/`, then `languages/<language>/files/`, then `pm/<manager>/files/`. Later files override earlier ones, except `package.json`, which is deep-merged (objects merge, arrays union, `null` deletes a key). That is how a language layer adds `typescript` and a `build` script to a shared base without duplicating it.
+Layers are applied in order: parent template, then `files/`, then `structures/<name>/files/`, then `languages/<language>/files/`, then `pm/<manager>/files/`. Later files override earlier ones, except `package.json`, which is deep-merged (objects merge, arrays union, `null` deletes a key). That is how a language layer adds `typescript` and a `build` script to a shared base without duplicating it.
+
+Agent rules are rendered the same way: `templates/_shared/fragments/agent-rules.deep.md` and
+`agent-rules.light.md` are the only sources of the rulebook text, and the generator injects the
+selected one through `{{agentRules}}` into every agent entry file. The generated
+`scripts/structure.env` records the choice so the docs gates and `resume.sh` adapt to the files that
+actually exist. Light projects keep the governance scripts, Git hooks, CI/security/release workflows,
+`TASK.md`, `CHANGELOG.md`, and git-ignored `docs/local/agent-context/`, but omit the extra tool entry
+points and the whole `docs/team/` tree.
 
 Manifest fields:
 
@@ -119,7 +133,7 @@ Manifest fields:
 - `ecosystem`: `node` (default) or another value such as `dart`, which skips package-manager prompts and checks.
 - `rules.requires`: external tools that must exist when installing. Missing ones fail early with the install hint.
 - `bootstrap`: generator commands run before files are copied, so template files can refine the generator's output (used for `flutter create`).
-- Placeholders in text files and commands: `{{projectName}}`, `{{pm}}`, `{{language}}` (slug), `{{languageName}}`, `{{dartName}}`, `{{identifier}}`.
+- Placeholders in text files and commands: `{{projectName}}`, `{{pm}}`, `{{language}}` (slug), `{{languageName}}`, `{{dartName}}`, `{{identifier}}`, `{{structure}}`, `{{agentRules}}` (the selected rule fragment).
 - Store `.gitignore` as `_gitignore` and `.npmrc` as `_npmrc`; npm strips the real names from published packages and the engine restores them.
 - In YAML and JSX, quote placeholders (`'{{projectName}}'`) so Prettier cannot reshape them.
 
@@ -127,7 +141,7 @@ To add a template, create a directory with `_structure.json` and layers. It appe
 
 ## Verification status
 
-All 25 CLI tests run without downloading dependencies. They cover every template and language combination, the compatibility rules, layering and merging, and a scan that fails if any generated file keeps an unreplaced placeholder.
+All CLI tests run without downloading dependencies. They cover every template and language combination, both structure profiles, the compatibility rules, layering and merging, and a scan that fails if any generated file keeps an unreplaced placeholder.
 
 Generated projects were additionally installed and exercised end to end while building this version:
 

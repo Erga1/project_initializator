@@ -1,0 +1,6 @@
+# Cursor rules — entry point only
+
+Follow `AGENTS.md` at the repository root as the single source of truth for architecture, coding
+style, testing, security, commits, documentation, and handoffs.
+
+{{agentRules}}

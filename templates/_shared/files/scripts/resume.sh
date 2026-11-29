@@ -4,6 +4,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+structure=deep
+if [ -f scripts/structure.env ]; then
+  . ./scripts/structure.env
+  structure="${PROJECT_STRUCTURE:-$structure}"
+fi
+
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "No Git repository found. Run scripts/resume.sh from a project checkout." >&2
   exit 1
@@ -65,4 +71,8 @@ else
 fi
 
 echo
-echo "Next: read TASK.md, the handoff above, and docs/team/workflows/resume.md."
+if [ "$structure" = deep ]; then
+  echo "Next: read TASK.md, the handoff above, and docs/team/workflows/resume.md."
+else
+  echo "Next: read TASK.md, the handoff above, and AGENTS.md."
+fi

@@ -4,6 +4,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+structure=deep
+if [ -f scripts/structure.env ]; then
+  . ./scripts/structure.env
+  structure="${PROJECT_STRUCTURE:-$structure}"
+fi
+
 errors=0
 main_gate_hits="${TMPDIR:-/tmp}/validate-docs-main.$$"
 link_errors="${TMPDIR:-/tmp}/validate-docs-links.$$"
@@ -26,29 +32,36 @@ require_heading() {
 }
 
 for file in \
-  AGENTS.md CLAUDE.md GEMINI.md .cursorrules TASK.md CHANGELOG.md \
+  AGENTS.md TASK.md CHANGELOG.md \
   LICENSE NOTICE CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md SUPPORT.md \
   .gitignore .github/CODEOWNERS .github/PULL_REQUEST_TEMPLATE.md \
   .github/ISSUE_TEMPLATE/bug_report.md .github/ISSUE_TEMPLATE/feature_request.md \
   .github/ISSUE_TEMPLATE/config.yml \
   .github/workflows/ci.yml .github/workflows/security.yml .github/workflows/release.yml \
   scripts/setup.sh scripts/resume.sh scripts/check-commit-msg.sh scripts/check-docs.sh \
-  scripts/validate-docs.sh \
+  scripts/validate-docs.sh scripts/structure.env \
   docs/README.md \
-  docs/team/project/architecture.md docs/team/project/sla-and-nfrs.md \
-  docs/team/conventions/git-and-commits.md docs/team/conventions/observability.md \
-  docs/team/decisions/0000-template.md docs/team/decisions/0001-repository-standards.md \
-  docs/team/decisions/0002-observability-and-security-baseline.md \
-  docs/team/modules/README.md docs/team/modules/_template.md \
-  docs/team/runbooks/README.md docs/team/runbooks/secret-rotation.md \
-  docs/team/solutions/_template.md \
-  docs/team/workflows/feature.md docs/team/workflows/resume.md docs/team/workflows/release.md \
-  docs/team/templates/session-handoff.md \
   docs/local/README.md docs/local/.gitkeep docs/local/notes.md \
   docs/local/agent-context/README.md docs/local/agent-context/current-state.md \
   docs/local/agent-context/sessions/_template.md; do
   require_file "$file"
 done
+
+if [ "$structure" = deep ]; then
+  for file in \
+    CLAUDE.md GEMINI.md .cursorrules .github/copilot-instructions.md \
+    docs/team/project/architecture.md docs/team/project/sla-and-nfrs.md \
+    docs/team/conventions/git-and-commits.md docs/team/conventions/observability.md \
+    docs/team/decisions/0000-template.md docs/team/decisions/0001-repository-standards.md \
+    docs/team/decisions/0002-observability-and-security-baseline.md \
+    docs/team/modules/README.md docs/team/modules/_template.md \
+    docs/team/runbooks/README.md docs/team/runbooks/secret-rotation.md \
+    docs/team/solutions/_template.md \
+    docs/team/workflows/feature.md docs/team/workflows/resume.md docs/team/workflows/release.md \
+    docs/team/templates/session-handoff.md; do
+    require_file "$file"
+  done
+fi
 
 require_heading TASK.md '## Active Sprint / Current Tasks'
 require_heading TASK.md '## Backlog'
@@ -64,12 +77,14 @@ require_heading SUPPORT.md '## Escalation paths'
 require_heading SECURITY.md '## Supported versions'
 require_heading SECURITY.md '## Severity levels and response SLAs'
 require_heading CONTRIBUTING.md '## Developer Certificate of Origin (DCO) / CLA'
-require_heading docs/team/project/sla-and-nfrs.md '## Service level objectives'
-require_heading docs/team/conventions/observability.md '## Structured logging'
-require_heading docs/team/modules/_template.md '- Code: `src/shared/`'
-require_heading docs/team/runbooks/secret-rotation.md '## Rotation procedure'
-require_heading docs/team/workflows/resume.md '## When to use it'
-require_heading docs/team/workflows/release.md '## Preconditions'
+if [ "$structure" = deep ]; then
+  require_heading docs/team/project/sla-and-nfrs.md '## Service level objectives'
+  require_heading docs/team/conventions/observability.md '## Structured logging'
+  require_heading docs/team/modules/_template.md '- Code: `src/shared/`'
+  require_heading docs/team/runbooks/secret-rotation.md '## Rotation procedure'
+  require_heading docs/team/workflows/resume.md '## When to use it'
+  require_heading docs/team/workflows/release.md '## Preconditions'
+fi
 
 # Keep AGENTS.md small enough for every agent to read it in full.
 if [ -f AGENTS.md ]; then
@@ -81,15 +96,17 @@ if [ -f AGENTS.md ]; then
 fi
 
 # Unfilled template slots in shared docs drift into generated repositories.
-placeholder_hits="$(find docs/team -type f -name '*.md' -exec grep -nE '\{\{[^}]+\}\}' {} + || true)"
-if [ -n "$placeholder_hits" ]; then
-  echo "Unfilled {{placeholder}} slots under docs/team/:" >&2
-  printf '%s\n' "$placeholder_hits" >&2
-  if [ "${STRICT:-}" = 1 ]; then
-    echo "STRICT=1: replace all placeholders before merging." >&2
-    errors=$((errors + 1))
-  else
-    echo "Warning: replace these placeholders (STRICT=1 turns this into an error)." >&2
+if [ -d docs/team ]; then
+  placeholder_hits="$(find docs/team -type f -name '*.md' -exec grep -nE '\{\{[^}]+\}\}' {} + || true)"
+  if [ -n "$placeholder_hits" ]; then
+    echo "Unfilled {{placeholder}} slots under docs/team/:" >&2
+    printf '%s\n' "$placeholder_hits" >&2
+    if [ "${STRICT:-}" = 1 ]; then
+      echo "STRICT=1: replace all placeholders before merging." >&2
+      errors=$((errors + 1))
+    else
+      echo "Warning: replace these placeholders (STRICT=1 turns this into an error)." >&2
+    fi
   fi
 fi
 

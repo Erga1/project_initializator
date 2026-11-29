@@ -6,6 +6,7 @@ const path = require('node:path');
 const { execFileSync, execSync, spawnSync } = require('node:child_process');
 
 const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+const STRUCTURES = ['deep', 'light'];
 const PROJECT_TYPE_LABELS = {
   backend: 'Backend API',
   frontend: 'Frontend web application',
@@ -69,6 +70,15 @@ function languageSlug(name) {
   return LANGUAGE_ALIASES[slug] || slug;
 }
 
+function resolveStructure(requested) {
+  if (requested === undefined || requested === null || requested === '') return 'deep';
+  const match = STRUCTURES.find((item) => item === String(requested).toLowerCase());
+  if (!match) {
+    throw new Error(`Unsupported structure '${requested}'. Choose ${STRUCTURES.join(', ')}.`);
+  }
+  return match;
+}
+
 function templatesRoot() {
   return path.resolve(__dirname, '..', 'templates');
 }
@@ -79,6 +89,7 @@ function usage() {
 Options:
   --lang <language>    typescript (ts), javascript (js), dart, ... (must be supported by the template)
   --pm <manager>       npm, pnpm, yarn, or bun (also: --pm=pnpm)
+  --structure <name>   deep (full governance and agent rules) or light (minimal rules)
   --git / --no-git     Initialize or skip a Git repository
   --install            Install dependencies without asking
   --no-install         Skip dependency installation and post-install commands
@@ -90,6 +101,7 @@ Examples:
   init-proj
   init-proj node-express my-api --lang ts --pm pnpm --git
   init-proj react-next my-site --lang js
+  init-proj react-vite my-site --structure light
   init-proj expo my-app --lang typescript --no-install
   init-proj flutter my_app
   init-proj nest-prisma my-api -y`;
@@ -105,6 +117,7 @@ function parseArgs(argv) {
     help: false,
     pm: undefined,
     language: undefined,
+    structure: undefined,
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -132,6 +145,12 @@ function parseArgs(argv) {
       result.pm = argv[index];
     } else if (arg.startsWith('--pm=')) {
       result.pm = arg.slice('--pm='.length);
+    } else if (arg === '--structure') {
+      index += 1;
+      if (!argv[index]) throw new Error('--structure requires a name.');
+      result.structure = resolveStructure(argv[index]);
+    } else if (arg.startsWith('--structure=')) {
+      result.structure = resolveStructure(arg.slice('--structure='.length));
     } else if (arg.startsWith('-')) {
       throw new Error(`Unknown option: ${arg}`);
     } else {
@@ -182,7 +201,7 @@ function asCommandArray(value) {
   return Array.isArray(value) ? value : [value];
 }
 
-function loadConfig(name, seen = new Set()) {
+function loadConfig(name, seen = new Set(), structure = 'deep') {
   if (seen.has(name)) throw new Error(`Circular template inheritance involving '${name}'.`);
   seen.add(name);
 
@@ -195,9 +214,15 @@ function loadConfig(name, seen = new Set()) {
   if (!fs.existsSync(configPath)) throw new Error(`Template '${name}' has no _structure.json.`);
 
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  const parent = config.extends ? loadConfig(config.extends, seen) : {};
+  const parent = config.extends ? loadConfig(config.extends, seen, structure) : {};
   const languages = config.languages ||
     (config.language ? [config.language] : parent.languages) || ['JavaScript'];
+  const structureConfig = {
+    ...(((parent.structures || {})[structure] || {})),
+    ...(((config.structures || {})[structure] || {})),
+  };
+  const excludedDirectories = structureConfig.excludeDirectories || [];
+  const excludedFiles = structureConfig.excludeFiles || [];
   const merged = {
     ...parent,
     ...config,
@@ -205,9 +230,14 @@ function loadConfig(name, seen = new Set()) {
     language: languages[0],
     ecosystem: config.ecosystem || parent.ecosystem || 'node',
     rules: { ...(parent.rules || {}), ...(config.rules || {}) },
-    exclude: [...new Set([...(parent.exclude || []), ...(config.exclude || [])])],
+    exclude: [
+      ...new Set([...(parent.exclude || []), ...(config.exclude || []), ...excludedFiles]),
+    ],
     bootstrap: [...asCommandArray(parent.bootstrap), ...asCommandArray(config.bootstrap)],
-    directories: [...new Set([...(parent.directories || []), ...(config.directories || [])])],
+    directories: [
+      ...new Set([...(parent.directories || []), ...(config.directories || [])]),
+    ].filter((directory) => !excludedDirectories.includes(directory)),
+    structures: { ...(parent.structures || {}), ...(config.structures || {}) },
     postInstall: [
       ...(config.inheritPostInstall === false ? [] : asCommandArray(parent.postInstall)),
       ...asCommandArray(config.postInstall),
@@ -272,13 +302,14 @@ function missingRequirements(config, exists = commandExists) {
   return ((config.rules && config.rules.requires) || []).filter((item) => !exists(item.command));
 }
 
-function buildVariables({ projectName, pm, language }) {
+function buildVariables({ projectName, pm, language, structure }) {
   const words = projectName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
   const dartName = /^[a-z]/.test(words) ? words : `app_${words}`;
   const identifier = dartName.replace(/_/g, '');
+  const resolvedStructure = resolveStructure(structure);
   return {
     projectName,
     pm,
@@ -286,6 +317,11 @@ function buildVariables({ projectName, pm, language }) {
     languageName: language,
     dartName,
     identifier,
+    structure: resolvedStructure,
+    agentRules: fs.readFileSync(
+      path.join(templatesRoot(), '_shared', 'fragments', `agent-rules.${resolvedStructure}.md`),
+      'utf8',
+    ),
   };
 }
 
@@ -381,7 +417,7 @@ function copyRecursive(source, destination, variables) {
   }
 }
 
-// Layer order per template: files/ -> languages/<lang>/files/ -> pm/<pm>/files/.
+// Layer order per template: files/ -> structures/<name>/files/ -> languages/<lang>/files/ -> pm/<pm>/files/.
 // Parents are applied first, so children can override or (for package.json) merge.
 function copyTemplateFiles(name, targetDirectory, variables, selection, seen = new Set()) {
   if (seen.has(name)) throw new Error(`Circular template inheritance involving '${name}'.`);
@@ -393,6 +429,7 @@ function copyTemplateFiles(name, targetDirectory, variables, selection, seen = n
 
   const layers = [
     path.join(directory, 'files'),
+    path.join(directory, 'structures', selection.structure || 'deep', 'files'),
     path.join(directory, 'languages', selection.language, 'files'),
     path.join(directory, 'pm', selection.pm || 'none', 'files'),
   ];
@@ -528,6 +565,27 @@ async function collectInteractive(values, templates) {
     );
   }
 
+  if (!values.structure) {
+    values.structure = check(
+      await prompts.select({
+        message: 'Which governance structure do you want?',
+        initialValue: 'deep',
+        options: [
+          {
+            value: 'deep',
+            label: 'deep',
+            hint: 'Full agent ruleset, team docs, and handoff workflows',
+          },
+          {
+            value: 'light',
+            label: 'light',
+            hint: 'Minimal agent rules and docs for small projects',
+          },
+        ],
+      }),
+    );
+  }
+
   if (values.git === undefined) {
     values.git = check(
       await prompts.confirm({
@@ -554,9 +612,10 @@ async function collectInteractive(values, templates) {
     [
       `Project type:  ${typeLabel(selected.projectType)}`,
       `Language:      ${chosenLanguage}`,
-      `Framework:     ${selected.framework}`,
-      `Project name:  ${values.projectName}`,
-      ...(selected.ecosystem === 'node' ? [`Installer:     ${values.pm}`] : []),
+       `Framework:     ${selected.framework}`,
+       `Project name:  ${values.projectName}`,
+       `Structure:     ${values.structure}`,
+       ...(selected.ecosystem === 'node' ? [`Installer:     ${values.pm}`] : []),
       `Git:           ${values.git ? 'yes' : 'no'}`,
       `Install now:   ${values.install ? 'yes' : 'no'}`,
     ].join('\n'),
@@ -590,8 +649,9 @@ function runCommand(command, cwd, allowFailure = false) {
   }
 }
 
-function generateProject({ template, projectName, pm, language, git, install, cwd }) {
+function generateProject({ template, projectName, pm, language, structure, git, install, cwd }) {
   validateProjectName(projectName);
+  const resolvedStructure = resolveStructure(structure);
 
   const templates = listTemplates().map((item) => item.name);
   if (!templates.includes(template)) {
@@ -600,7 +660,7 @@ function generateProject({ template, projectName, pm, language, git, install, cw
     );
   }
 
-  const config = loadConfig(template);
+  const config = loadConfig(template, new Set(), resolvedStructure);
   const resolvedLanguage = resolveLanguage(config, language, template);
 
   const isNode = config.ecosystem === 'node';
@@ -634,6 +694,7 @@ function generateProject({ template, projectName, pm, language, git, install, cw
     projectName,
     pm: resolvedPm,
     language: resolvedLanguage,
+    structure: resolvedStructure,
   });
   fs.mkdirSync(targetDirectory, { recursive: true });
 
@@ -651,6 +712,7 @@ function generateProject({ template, projectName, pm, language, git, install, cw
   }
   copyTemplateFiles(template, targetDirectory, variables, {
     language: variables.language,
+    structure: resolvedStructure,
     pm: isNode ? resolvedPm : undefined,
   });
   applyExcludes(targetDirectory, config.exclude);
@@ -670,7 +732,9 @@ function generateProject({ template, projectName, pm, language, git, install, cw
     if (config.audit) runCommand(renderVariables(config.audit, variables), targetDirectory, true);
   }
 
-  console.log(`\nSuccessfully initialized ${projectName} using ${template} (${resolvedLanguage}).`);
+  console.log(
+    `\nSuccessfully initialized ${projectName} using ${template} (${resolvedLanguage}, ${resolvedStructure} structure).`,
+  );
   if (!install && config.bootstrap.length) {
     console.log('\nDependency installation was skipped. Run these first:');
     for (const command of [...config.bootstrap, ...config.postInstall]) {
@@ -709,6 +773,7 @@ async function main(argv = process.argv.slice(2)) {
     console.log(
       '\nA template only accepts the languages listed for it (for example, NestJS is TypeScript-only).',
     );
+    console.log(`Structures: ${STRUCTURES.join(', ')} (deep is the default).`);
     return;
   }
 
@@ -717,6 +782,7 @@ async function main(argv = process.argv.slice(2)) {
     projectName: options.positionals[1],
     pm: options.pm,
     language: options.language,
+    structure: options.structure,
     git: options.git,
     install: options.install,
     cwd: process.cwd(),
@@ -762,6 +828,7 @@ module.exports = {
   missingRequirements,
   parseArgs,
   resolveLanguage,
+  resolveStructure,
   validateProjectName,
   validateTemplateLanguage,
 };

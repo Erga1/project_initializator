@@ -15,6 +15,7 @@ const {
   missingRequirements,
   parseArgs,
   resolveLanguage,
+  resolveStructure,
   validateTemplateLanguage,
 } = require('../bin/index.js');
 
@@ -39,6 +40,7 @@ function generate(template, language, pm = 'pnpm', options = {}) {
       projectName,
       pm,
       language,
+      structure: options.structure,
       git: options.git ?? false,
       install: false,
       cwd,
@@ -473,7 +475,7 @@ function assertNoUnreplacedPlaceholders(destination, label) {
     const content = fs.readFileSync(file, 'utf8');
     assert.doesNotMatch(
       content,
-      /\{\{\s*(?:pm|projectName|dartName|identifier|language\w*)\s*\}\}/,
+      /\{\{\s*(?:pm|projectName|dartName|identifier|language\w*|agentRules)\s*\}\}/,
       `${label}: unreplaced placeholder in ${relative}`,
     );
   }
@@ -699,7 +701,7 @@ test('no generated file keeps an unreplaced placeholder', () => {
       const content = fs.readFileSync(file, 'utf8');
       assert.doesNotMatch(
         content,
-        /\{\{\s*(projectName|pm|dartName|identifier|language\w*)\s*\}\}/,
+        /\{\{\s*(projectName|pm|dartName|identifier|language\w*|agentRules)\s*\}\}/,
         file,
       );
     }
@@ -841,6 +843,86 @@ test('CLI rejects incompatible template and language pairs before scaffolding', 
   assert.match(String(failure.stderr), /does not support 'typescript'/);
   assert.match(String(failure.stderr), /Supported language\(s\): Dart/);
   assert.ok(!fs.existsSync(path.join(cwd, projectName)), 'no project may be created on failure');
+});
+
+test('structure selection defaults to deep and rejects unknown profiles', () => {
+  assert.equal(resolveStructure(undefined), 'deep');
+  assert.equal(resolveStructure('LIGHT'), 'light');
+  assert.throws(() => resolveStructure('ultra'), /Unsupported structure 'ultra'/);
+  assert.equal(parseArgs(['--structure', 'light']).structure, 'light');
+  assert.equal(parseArgs(['--structure=deep']).structure, 'deep');
+});
+
+test('light structure drops the deep agent ruleset and team docs but stays valid', () => {
+  for (const [template, language] of [
+    ['node-express', 'TypeScript'],
+    ['react-vite', 'JavaScript'],
+    ['expo', 'TypeScript'],
+    ['flutter', 'Dart'],
+  ]) {
+    const label = `${template}/${language}`;
+    const { destination } = generate(template, language, 'npm', { structure: 'light' });
+    execFileSync('git', ['init', '-q'], { cwd: destination, stdio: 'pipe' });
+    for (const file of [
+      'AGENTS.md',
+      'TASK.md',
+      'CHANGELOG.md',
+      'docs/README.md',
+      'docs/local/agent-context/current-state.md',
+      'scripts/validate-docs.sh',
+      'scripts/structure.env',
+      '.github/workflows/ci.yml',
+    ]) {
+      assert.ok(fs.existsSync(path.join(destination, file)), `${label}: missing ${file}`);
+    }
+    for (const file of [
+      'CLAUDE.md',
+      'GEMINI.md',
+      '.cursorrules',
+      '.github/copilot-instructions.md',
+      'docs/team',
+    ]) {
+      assert.ok(!fs.existsSync(path.join(destination, file)), `${label}: unexpected ${file}`);
+    }
+    assert.match(
+      fs.readFileSync(path.join(destination, 'scripts/structure.env'), 'utf8'),
+      /^PROJECT_STRUCTURE=light$/m,
+    );
+    const agents = fs.readFileSync(path.join(destination, 'AGENTS.md'), 'utf8');
+    assert.match(agents, /Agent Rules \(light\)/);
+    assert.doesNotMatch(agents, /\{\{agentRules\}\}/);
+    assert.doesNotMatch(agents, /docs\/team\//);
+    assert.ok(agents.split(/\r?\n/).length <= 150);
+    execFileSync('sh', ['scripts/validate-docs.sh'], {
+      cwd: destination,
+      env: { ...process.env, STRICT: '1' },
+      stdio: 'pipe',
+    });
+    execFileSync('sh', ['scripts/resume.sh'], { cwd: destination, stdio: 'pipe' });
+  }
+});
+
+test('CLI accepts --structure end to end', () => {
+  const cwd = fs.mkdtempSync(path.join(temporaryRoot, 'structure-flag-'));
+  execFileSync(
+    process.execPath,
+    [
+      cli,
+      'node-express',
+      'light-cli',
+      '--lang',
+      'ts',
+      '--structure',
+      'light',
+      '-y',
+      '--no-install',
+      '--no-git',
+    ],
+    { cwd, stdio: 'pipe' },
+  );
+  const destination = path.join(cwd, 'light-cli');
+  assert.ok(fs.existsSync(path.join(destination, 'AGENTS.md')));
+  assert.ok(!fs.existsSync(path.join(destination, 'CLAUDE.md')));
 });
 
 test('generated governance scripts run cleanly under POSIX sh', () => {

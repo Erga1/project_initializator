@@ -1,9 +1,7 @@
-# AGENTS.md — Universal Agent Rules
-
 This file is the **single source of truth** for every human contributor and every AI coding agent
 (Claude Code, Gemini CLI, OpenAI Codex, Cursor, Windsurf, Copilot, and any other tool). Tool-specific
-entry points (`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md`) only
-point here. If they ever disagree, **this file wins**.
+entry points (`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md`) mirror
+these rules and point here. If they ever disagree, **this file wins**.
 
 ## 1. Scope and authority
 
