@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync, execSync, spawnSync } = require('node:child_process');
 
 const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+const STRUCTURES = ['deep', 'light'];
 const UPDATE_TIMEOUT_MS = 1500;
 const UPDATE_CACHE_TTL_MS = 60 * 60 * 1000;
 const NPM_REGISTRY = 'https://registry.npmjs.org';
@@ -94,14 +95,34 @@ function usage(templates = []) {
     ? languageSlug(sample.languageIds?.[0] || sample.languages?.[0] || '')
     : '';
   const sampleLine = sample
-    ? `\n  init-proj ${sample.name} my-project --lang ${sampleLanguage} --pm ${sample.defaultPackageManager || 'npm'}`
+    ? `\n  init-proj ${sample.name} my-project --lang ${sampleLanguage} --pm ${
+        sample.defaultPackageManager || 'npm'
+      }`
     : '\n  init-proj <template> <project-name> --lang <language> --pm <manager>';
+  const templateLines = templates.length
+    ? templates
+        .map((template) => {
+          const managers = template.packageManagers?.length
+            ? template.packageManagers
+            : PACKAGE_MANAGERS;
+          return [
+            `  ${template.name} - ${template.displayName}`,
+            `      ${template.description}`,
+            `      languages: ${template.languages.join(', ')} | package managers: ${managers.join(', ')}`,
+          ].join('\n');
+        })
+        .join('\n')
+    : '  (none found - add templates/<name>/_structure.json)';
 
   return `Usage: init-proj <template> <project-name> [options]
+
+Available templates (discovered from templates/):
+${templateLines}
 
 Options:
   --lang <language>       Language supported by the selected template (aliases: ts, js)
   --pm <manager>          npm, pnpm, yarn, or bun (also: --pm=pnpm)
+  --structure <name>      deep (full governance and agent rules) or light (minimal rules)
   --git / --no-git        Initialize or skip a Git repository
   --install               Install dependencies without asking
   --no-install            Skip dependency installation and post-install commands
@@ -115,7 +136,7 @@ Options:
 
 Examples:
   init-proj${sampleLine}
-  init-proj <template> <project-name> -y`;
+  init-proj <template> <project-name> --structure light -y`;
 }
 
 function parseArgs(argv) {
@@ -140,7 +161,8 @@ function parseArgs(argv) {
       result.positionals.push(...argv.slice(index + 1));
       break;
     }
-    if (arg === '--list' || arg === '--list-templates') result.list = true;
+    if (arg === 'update') result.update = true;
+    else if (arg === '--list' || arg === '--list-templates') result.list = true;
     else if (arg === '--update') result.update = true;
     else if (arg === '--check-update') result.checkUpdate = true;
     else if (arg === '--no-update-check') result.noUpdateCheck = true;
@@ -249,15 +271,24 @@ function loadConfig(name, seen = new Set(), structure = 'deep') {
   if (!fs.existsSync(configPath)) throw new Error(`Template '${name}' has no _structure.json.`);
 
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  const parent = config.extends ? loadConfig(config.extends, seen) : {};
+  const parent = config.extends ? loadConfig(config.extends, seen, structure) : {};
   const declaredLanguages =
     config.languages || (config.language ? [config.language] : parent.languages) || ['javascript'];
-  const languages = [...new Set(declaredLanguages.map(languageSlug))];
+  const languageLabels = { ...(parent.languageLabels || {}), ...(config.languageLabels || {}) };
+  const languageIds = [...new Set(declaredLanguages.map(languageSlug))];
+  const languages = languageIds.map((id) => languageLabels[id] || displayLanguage(config, id));
+  const defaultLanguageId = languageSlug(config.defaultLanguage || languageIds[0]);
+  const defaultLanguage =
+    languageLabels[defaultLanguageId] || displayLanguage(config, defaultLanguageId);
   const packageManagers = [
     ...new Set(config.packageManagers || parent.packageManagers || PACKAGE_MANAGERS),
   ];
   const rules = { ...(parent.rules || {}), ...(config.rules || {}) };
   if (packageManagers.length) rules.packageManagers = packageManagers;
+  const structures = { ...(parent.structures || {}), ...(config.structures || {}) };
+  const structureConfig = { ...(structures[structure] || {}) };
+  const excludedDirectories = structureConfig.excludeDirectories || [];
+  const excludedFiles = structureConfig.excludeFiles || [];
   const merged = {
     ...parent,
     ...config,
@@ -265,20 +296,23 @@ function loadConfig(name, seen = new Set(), structure = 'deep') {
     displayName: config.displayName || config.framework || parent.displayName || config.name || name,
     category: config.category || config.projectType || parent.category || 'other',
     languages,
-    language: config.defaultLanguage ? languageSlug(config.defaultLanguage) : languages[0],
-    defaultLanguage: languageSlug(config.defaultLanguage || languages[0]),
-    languageLabels: { ...(parent.languageLabels || {}), ...(config.languageLabels || {}) },
+    languageIds,
+    language: defaultLanguage,
+    defaultLanguage,
+    languageLabels,
     packageManagers,
     defaultPackageManager:
       config.defaultPackageManager || parent.defaultPackageManager || detectPackageManager(),
     ecosystem: config.ecosystem || parent.ecosystem || 'node',
     rules,
-    exclude: [...new Set([...(parent.exclude || []), ...(config.exclude || [])])],
+    exclude: [
+      ...new Set([...(parent.exclude || []), ...(config.exclude || []), ...excludedFiles]),
+    ],
     bootstrap: [...asCommandArray(parent.bootstrap), ...asCommandArray(config.bootstrap)],
     directories: [
       ...new Set([...(parent.directories || []), ...(config.directories || [])]),
     ].filter((directory) => !excludedDirectories.includes(directory)),
-    structures: { ...(parent.structures || {}), ...(config.structures || {}) },
+    structures,
     postInstall: [
       ...(config.inheritPostInstall === false ? [] : asCommandArray(parent.postInstall)),
       ...asCommandArray(config.postInstall),
@@ -334,6 +368,332 @@ function validateTemplateLanguage(templateName, language) {
   return match;
 }
 
+function readPackageMetadata(root = path.join(__dirname, '..')) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  return {
+    name: pkg.name || SELF_PACKAGE_NAME,
+    version: pkg.version || '0.0.0',
+    templates: Array.isArray(pkg.initProjTemplates) ? pkg.initProjTemplates : [],
+  };
+}
+
+function updateCachePath(env = process.env) {
+  let base;
+  if (process.platform === 'win32') {
+    base = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  } else {
+    base = env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+  }
+  if (!base) base = os.tmpdir();
+  return path.join(base, 'erga-init-proj', 'update-check.json');
+}
+
+function readUpdateCache(file) {
+  try {
+    const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Number.isFinite(cache.lastCheckedAt) || typeof cache.latestVersion !== 'string') {
+      return null;
+    }
+    return {
+      lastCheckedAt: cache.lastCheckedAt,
+      latestVersion: cache.latestVersion,
+      latestTemplates: Array.isArray(cache.latestTemplates)
+        ? cache.latestTemplates.map(String)
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeUpdateCache(file, data) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const payload = {
+      lastCheckedAt: Number.isFinite(data.lastCheckedAt) ? data.lastCheckedAt : Date.now(),
+      latestVersion: String(data.latestVersion || ''),
+      latestTemplates: Array.isArray(data.latestTemplates)
+        ? data.latestTemplates.map(String)
+        : [],
+    };
+    fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseSemver(version) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(String(version || ''));
+  if (!match) return null;
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    pre: match[4] ? match[4].split('.') : [],
+  };
+}
+
+function compareSemver(left, right) {
+  const a = parseSemver(left);
+  const b = parseSemver(right);
+  if (!a || !b) return 0;
+  for (let index = 0; index < 3; index += 1) {
+    if (a.core[index] !== b.core[index]) return a.core[index] < b.core[index] ? -1 : 1;
+  }
+  if (!a.pre.length && !b.pre.length) return 0;
+  if (!a.pre.length) return 1;
+  if (!b.pre.length) return -1;
+  for (let index = 0; index < Math.max(a.pre.length, b.pre.length); index += 1) {
+    const x = a.pre[index];
+    const y = b.pre[index];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const xNumeric = /^\d+$/.test(x);
+    const yNumeric = /^\d+$/.test(y);
+    if (xNumeric && yNumeric) return Number(x) < Number(y) ? -1 : 1;
+    if (xNumeric) return -1;
+    if (yNumeric) return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+function diffNewTemplates(localTemplates, remoteTemplates) {
+  const installed = new Set((localTemplates || []).map(String));
+  return [...new Set((remoteTemplates || []).map(String))]
+    .filter((name) => !installed.has(name))
+    .sort((left, right) => left.localeCompare(right));
+}
+
+function updateTtlMs(env = process.env) {
+  const configured = Number(env.INIT_PROJ_UPDATE_INTERVAL_MS);
+  return Number.isFinite(configured) && configured >= 0 ? configured : UPDATE_CACHE_TTL_MS;
+}
+
+function isUpdateCheckEnabled(options = {}, env = process.env, stdout = process.stdout) {
+  if (options.noUpdateCheck || env.INIT_PROJ_UPDATE_SKIP === '1') return false;
+  const explicit = Boolean(options.checkUpdate || options.update);
+  if (!explicit && (env.CI === 'true' || env.CI === '1' || env.NO_UPDATE_NOTIFIER === '1')) {
+    return false;
+  }
+  if (!explicit && !stdout.isTTY) return false;
+  return true;
+}
+
+async function fetchLatestPackageInfo({
+  packageName = SELF_PACKAGE_NAME,
+  registryUrl = NPM_REGISTRY,
+  timeoutMs = UPDATE_TIMEOUT_MS,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  if (typeof fetchImpl !== 'function') return null;
+  const url = `${String(registryUrl).replace(/\/$/, '')}/${encodeURIComponent(packageName)}/latest`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+  try {
+    const response = await fetchImpl(url, {
+      signal: controller.signal,
+      headers: { accept: 'application/json' },
+    });
+    if (!response || response.ok === false) return null;
+    const data = await response.json();
+    if (!data || typeof data.version !== 'string') return null;
+    return {
+      latestVersion: data.version,
+      latestTemplates: Array.isArray(data.initProjTemplates)
+        ? data.initProjTemplates.map(String)
+        : [],
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function checkForUpdates({
+  packageName = SELF_PACKAGE_NAME,
+  currentVersion = '0.0.0',
+  localTemplates = [],
+  cacheFile,
+  cachePath,
+  force = false,
+  now = Date.now(),
+  ttlMs,
+  timeoutMs = UPDATE_TIMEOUT_MS,
+  registryUrl = NPM_REGISTRY,
+  fetchImpl = globalThis.fetch,
+  env = process.env,
+} = {}) {
+  const file = cacheFile || cachePath || updateCachePath(env);
+  const effectiveTtl = ttlMs === undefined ? updateTtlMs(env) : ttlMs;
+  const cached = force ? null : readUpdateCache(file);
+  let latest = cached;
+  let fromCache = Boolean(cached);
+  const fresh = cached && now - cached.lastCheckedAt < effectiveTtl;
+
+  if (!fresh) {
+    const remote = await fetchLatestPackageInfo({
+      packageName,
+      registryUrl,
+      timeoutMs,
+      fetchImpl,
+    });
+    if (remote) {
+      latest = { lastCheckedAt: now, ...remote };
+      fromCache = false;
+      writeUpdateCache(file, latest);
+    } else if (cached) {
+      fromCache = true;
+    }
+  }
+
+  if (!latest) {
+    return {
+      checked: false,
+      fromCache: false,
+      currentVersion,
+      latestVersion: null,
+      isNewer: false,
+      newTemplates: [],
+    };
+  }
+
+  return {
+    checked: true,
+    fromCache,
+    currentVersion,
+    latestVersion: latest.latestVersion,
+    isNewer: compareSemver(latest.latestVersion, currentVersion) > 0,
+    newTemplates: diffNewTemplates(localTemplates, latest.latestTemplates),
+  };
+}
+
+function printUpdateNotice(info) {
+  if (!info || !info.isNewer) return;
+  console.log(`\nUpdate available: ${info.currentVersion} -> ${info.latestVersion}`);
+  if (info.newTemplates.length) {
+    console.log(`New templates available: ${info.newTemplates.join(', ')}`);
+  }
+}
+
+async function promptUpdate(packageName, latestVersion) {
+  try {
+    const { createInterface } = await import('node:readline/promises');
+    const reader = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const answer = await reader.question(
+        `A new version of ${packageName} (v${latestVersion}) is available. Update now to get the latest templates? (Y/n) `,
+      );
+      return !/^n(?:o)?$/i.test(String(answer).trim());
+    } finally {
+      reader.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
+function detectEphemeralRunner(argv1 = process.argv[1], env = process.env) {
+  const entry = String(argv1 || '').toLowerCase();
+  const execPath = String(env.npm_execpath || '').toLowerCase();
+  const userAgent = String(env.npm_config_user_agent || '').toLowerCase();
+  const npmCommand = String(env.npm_command || '').toLowerCase();
+  if (
+    entry.includes('bunx') ||
+    execPath.includes('bunx') ||
+    userAgent.includes('bunx') ||
+    npmCommand === 'bunx'
+  ) {
+    return 'bunx';
+  }
+  if ((npmCommand === 'dlx' || execPath.includes('pnpm')) && userAgent.includes('pnpm')) {
+    return 'pnpm-dlx';
+  }
+  if ((npmCommand === 'dlx' || execPath.includes('yarn')) && userAgent.includes('yarn')) {
+    return 'yarn-dlx';
+  }
+  if (npmCommand === 'exec' || entry.includes('_npx') || userAgent.includes('npx')) {
+    return 'npx';
+  }
+  return null;
+}
+
+function globalUpgradeCommand(packageName, pm = 'npm') {
+  const spec = `${packageName}@latest`;
+  if (pm === 'pnpm') return ['pnpm', 'add', '-g', spec];
+  if (pm === 'yarn') return ['yarn', 'global', 'add', spec];
+  if (pm === 'bun') return ['bun', 'add', '-g', spec];
+  return ['npm', 'install', '-g', spec];
+}
+
+function stripUpdateArgs(args) {
+  return args.filter((arg) => arg !== 'update' && arg !== '--update' && arg !== '--check-update');
+}
+
+function isPermissionError(error) {
+  return Boolean(
+    error &&
+      (error.code === 'EACCES' || /EACCES|permission denied/i.test(String(error.message || ''))),
+  );
+}
+
+function selfUpdate({
+  packageName = SELF_PACKAGE_NAME,
+  args = [],
+  pm = 'npm',
+  runner,
+  argv1 = process.argv[1],
+  env = process.env,
+  spawn = spawnSync,
+} = {}) {
+  const spec = `${packageName}@latest`;
+  const ephemeral = runner === undefined ? detectEphemeralRunner(argv1, env) : runner;
+
+  if (ephemeral) {
+    let command = 'npx';
+    let commandArgs = ['--yes', spec, ...args];
+    if (ephemeral === 'bunx') {
+      command = 'bunx';
+      commandArgs = [spec, ...args];
+    } else if (ephemeral === 'pnpm-dlx') {
+      command = 'pnpm';
+      commandArgs = ['dlx', spec, ...args];
+    } else if (ephemeral === 'yarn-dlx') {
+      command = 'yarn';
+      commandArgs = ['dlx', spec, ...args];
+    }
+    const result = spawn(command, commandArgs, { stdio: 'inherit', env });
+    return {
+      mode: ephemeral,
+      status: result.status ?? 1,
+      command: [command, ...commandArgs],
+      error: result.error,
+    };
+  }
+
+  const upgrade = globalUpgradeCommand(packageName, pm);
+  const result = spawn(upgrade[0], upgrade.slice(1), { stdio: 'inherit', env });
+  if (isPermissionError(result.error)) {
+    console.error(`Permission denied. Upgrade manually:\n  ${upgrade.join(' ')}`);
+  }
+  return {
+    mode: 'global',
+    status: result.status ?? 1,
+    command: upgrade,
+    error: result.error,
+  };
+}
+
+function relaunchUpdated(args, { argv1 = process.argv[1], env = process.env, spawn = spawnSync } = {}) {
+  const result = spawn(process.execPath, [argv1, ...stripUpdateArgs(args)], {
+    stdio: 'inherit',
+    env: { ...env, INIT_PROJ_UPDATE_SKIP: '1' },
+  });
+  return result.status ?? 1;
+}
+
 function commandExists(command) {
   const probe = process.platform === 'win32' ? 'where' : 'which';
   return spawnSync(probe, [command], { stdio: 'ignore' }).status === 0;
@@ -343,7 +703,7 @@ function missingRequirements(config, exists = commandExists) {
   return ((config.rules && config.rules.requires) || []).filter((item) => !exists(item.command));
 }
 
-function buildVariables({ projectName, pm, language, languageLabel }) {
+function buildVariables({ projectName, pm, language, languageLabel, structure }) {
   const words = projectName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
@@ -355,7 +715,7 @@ function buildVariables({ projectName, pm, language, languageLabel }) {
     projectName,
     pm,
     language: languageSlug(language),
-    languageName: language,
+    languageName: languageLabel || language,
     dartName,
     identifier,
     structure: resolvedStructure,
@@ -735,6 +1095,7 @@ function generateProject({ template, projectName, pm, language, structure, git, 
     projectName,
     pm: resolvedPm,
     language: resolvedLanguage,
+    languageLabel: displayLanguage(config, resolvedLanguage),
     structure: resolvedStructure,
   });
   fs.mkdirSync(targetDirectory, { recursive: true });
@@ -791,32 +1152,128 @@ function generateProject({ template, projectName, pm, language, structure, git, 
   return targetDirectory;
 }
 
+function printTemplateList(templates, updateInfo) {
+  const width = (key, min, fallback = '') =>
+    Math.max(min, ...templates.map((item) => String(item[key] ?? fallback).length));
+  const nameWidth = width('name', 8);
+  const typeWidth = width('projectType', 4);
+  const languageWidth = width('languages', 9, []);
+  const managerWidth = width('packageManagers', 16, []);
+  console.log(
+    `${'TEMPLATE'.padEnd(nameWidth)}  ${'TYPE'.padEnd(typeWidth)}  ${'LANGUAGES'.padEnd(languageWidth)}  ${'PACKAGE MANAGERS'.padEnd(managerWidth)}  DESCRIPTION`,
+  );
+  for (const template of templates) {
+    const languages = template.languages.join(', ');
+    const managers = (template.packageManagers || []).join(', ');
+    console.log(
+      `${template.name.padEnd(nameWidth)}  ${template.projectType.padEnd(typeWidth)}  ${languages.padEnd(languageWidth)}  ${managers.padEnd(managerWidth)}  ${template.description}`,
+    );
+  }
+  console.log(
+    '\nA template only accepts the languages listed for it (for example, NestJS is TypeScript-only).',
+  );
+  console.log(`Structures: ${STRUCTURES.join(', ')} (deep is the default).`);
+  if (updateInfo && updateInfo.isNewer) printUpdateNotice(updateInfo);
+}
+
 async function main(argv = process.argv.slice(2)) {
   const options = parseArgs(argv);
+  const templates = listTemplates();
+
   if (options.help) {
-    console.log(usage());
+    console.log(usage(templates));
     return;
   }
 
-  const templates = listTemplates();
-  if (options.list) {
-    const width = (key, min) => Math.max(min, ...templates.map((item) => String(item[key]).length));
-    const nameWidth = width('name', 8);
-    const typeWidth = 10;
-    console.log(
-      `${'TEMPLATE'.padEnd(nameWidth)}  ${'TYPE'.padEnd(typeWidth)}  ${'LANGUAGES'.padEnd(22)}  DESCRIPTION`,
-    );
-    for (const template of templates) {
-      console.log(
-        `${template.name.padEnd(nameWidth)}  ${template.projectType.padEnd(typeWidth)}  ${template.languages.join(', ').padEnd(22)}  ${template.description}`,
-      );
+  const explicitUpdate = Boolean(options.update);
+  const explicitCheck = Boolean(options.checkUpdate);
+  const metadata = readPackageMetadata();
+  let updateInfo = null;
+
+  if (
+    isUpdateCheckEnabled(
+      {
+        noUpdateCheck: options.noUpdateCheck,
+        checkUpdate: explicitCheck,
+        update: explicitUpdate,
+      },
+      process.env,
+      process.stdout,
+    )
+  ) {
+    updateInfo = await checkForUpdates({
+      currentVersion: metadata.version,
+      localTemplates: templates.map((item) => item.name),
+      force: explicitUpdate || explicitCheck,
+      ttlMs: updateTtlMs(process.env),
+      env: process.env,
+    });
+  }
+
+  if (explicitCheck) {
+    if (options.noUpdateCheck) {
+      console.log('Update check skipped (--no-update-check).');
+    } else if (!updateInfo || !updateInfo.checked) {
+      console.log('Unable to check for updates right now (offline?).');
+    } else if (!updateInfo.isNewer) {
+      console.log(`Already up to date (${metadata.version}).`);
+      if (updateInfo.newTemplates.length) {
+        console.log(`New templates available: ${updateInfo.newTemplates.join(', ')}`);
+      }
+    } else {
+      printUpdateNotice(updateInfo);
     }
-    console.log(
-      '\nA template only accepts the languages listed for it (for example, NestJS is TypeScript-only).',
-    );
-    console.log(`Structures: ${STRUCTURES.join(', ')} (deep is the default).`);
     return;
   }
+
+  if (explicitUpdate) {
+    if (options.noUpdateCheck) {
+      console.log('Update check skipped (--no-update-check); upgrading to @latest.');
+    } else if (updateInfo && !updateInfo.isNewer) {
+      console.log(`Already up to date (${metadata.version}).`);
+      return;
+    } else if (!updateInfo || !updateInfo.checked) {
+      console.log('Unable to check for updates; attempting upgrade to @latest.');
+    }
+
+    const updateArgs = stripUpdateArgs(argv);
+    const result = selfUpdate({
+      packageName: metadata.name,
+      args: updateArgs,
+      pm: detectPackageManager(),
+      env: process.env,
+    });
+    if (result.status !== 0) {
+      process.exitCode = result.status || 1;
+      return;
+    }
+
+    const latestVersion = updateInfo && updateInfo.checked ? updateInfo.latestVersion : 'latest';
+    writeUpdateCache(updateCachePath(process.env), {
+      lastCheckedAt: Date.now(),
+      latestVersion,
+      latestTemplates: [
+        ...new Set([...templates.map((item) => item.name), ...(updateInfo?.newTemplates || [])]),
+      ],
+    });
+
+    const hasScaffoldArgs = updateArgs.some(
+      (arg) => !arg.startsWith('-') && arg !== 'update',
+    );
+    if (hasScaffoldArgs) {
+      process.exitCode = relaunchUpdated(updateArgs, { env: process.env });
+      return;
+    }
+    console.log(`Updated ${metadata.name} to ${latestVersion}.`);
+    return;
+  }
+
+  if (options.list) {
+    printTemplateList(templates, updateInfo);
+    return;
+  }
+
+  if (updateInfo && updateInfo.isNewer) printUpdateNotice(updateInfo);
 
   const values = {
     template: options.positionals[0],
@@ -830,11 +1287,37 @@ async function main(argv = process.argv.slice(2)) {
   };
 
   if (canPrompt(options)) {
+    if (updateInfo && updateInfo.isNewer && !options.yes && !options.noUpdateCheck) {
+      const accepted = await promptUpdate(metadata.name, updateInfo.latestVersion);
+      if (accepted) {
+        const result = selfUpdate({
+          packageName: metadata.name,
+          args: argv,
+          pm: detectPackageManager(),
+          env: process.env,
+        });
+        if (result.status === 0) {
+          writeUpdateCache(updateCachePath(process.env), {
+            lastCheckedAt: Date.now(),
+            latestVersion: updateInfo.latestVersion,
+            latestTemplates: [
+              ...new Set([
+                ...templates.map((item) => item.name),
+                ...updateInfo.newTemplates,
+              ]),
+            ],
+          });
+          process.exitCode = relaunchUpdated(argv, { env: process.env });
+          return;
+        }
+        console.error('Update failed; continuing with the installed version.');
+      }
+    }
     await collectInteractive(values, templates);
   } else {
     if (!values.template || !values.projectName) {
       console.error('Template and project name are required in non-interactive mode.\n');
-      console.error(usage());
+      console.error(usage(templates));
       process.exitCode = 1;
       return;
     }
@@ -843,7 +1326,8 @@ async function main(argv = process.argv.slice(2)) {
     values.install = values.install ?? true;
   }
 
-  validateTemplateLanguage(values.template, values.language);
+  const validatedLanguage = validateTemplateLanguage(values.template, values.language);
+  if (validatedLanguage && !values.language) values.language = validatedLanguage;
 
   generateProject({
     ...values,
@@ -860,16 +1344,33 @@ if (require.main === module) {
 }
 
 module.exports = {
+  checkForUpdates,
+  compareSemver,
+  detectEphemeralRunner,
   detectPackageManager,
+  diffNewTemplates,
+  fetchLatestPackageInfo,
   generateProject,
+  globalUpgradeCommand,
+  isUpdateCheckEnabled,
   languageSlug,
   listTemplates,
   loadConfig,
   mergeJson,
   missingRequirements,
   parseArgs,
+  parseSemver,
+  printUpdateNotice,
+  readPackageMetadata,
+  readUpdateCache,
+  relaunchUpdated,
   resolveLanguage,
   resolveStructure,
+  selfUpdate,
+  stripUpdateArgs,
+  updateCachePath,
+  updateTtlMs,
   validateProjectName,
   validateTemplateLanguage,
+  writeUpdateCache,
 };
