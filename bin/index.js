@@ -127,7 +127,7 @@ Options:
   --install               Install dependencies without asking
   --no-install            Skip dependency installation and post-install commands
   -y, --yes               Non-interactive mode; required arguments are still needed
-  --list, --list-templates
+  list, --list, --list-templates
                           List all locally available templates
   update, --update        Update the CLI to the latest published version
   --check-update          Check for a newer version without installing it
@@ -162,6 +162,7 @@ function parseArgs(argv) {
       break;
     }
     if (arg === 'update') result.update = true;
+    else if (arg === 'list') result.list = true;
     else if (arg === '--list' || arg === '--list-templates') result.list = true;
     else if (arg === '--update') result.update = true;
     else if (arg === '--check-update') result.checkUpdate = true;

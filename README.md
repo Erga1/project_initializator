@@ -28,6 +28,12 @@ Node-based templates also receive Prettier, Husky, lint-staged, EditorConfig, Gi
 
 Node.js 18.17 or newer is required to run the CLI. Generated projects expect Node.js 20 or newer (`.nvmrc` selects 22).
 
+Run it without installing anything:
+
+```sh
+npx @erga/init-proj
+```
+
 Install `@erga/init-proj` globally to access `init-proj` from any directory:
 
 ```sh
@@ -60,7 +66,8 @@ init-proj flutter my_app
 init-proj nest-prisma my-api -y
 
 # Discovery
-init-proj --list
+init-proj list
+init-proj --list-templates
 init-proj --help
 ```
 
@@ -74,6 +81,19 @@ Options:
 - `--git` / `--no-git` initialize or skip a repository. Git is initialized before installation so Husky can register hooks.
 - `--install` / `--no-install` install without asking, or copy files only (also skips bootstrap and post-install commands).
 - `-y`, `--yes` disable prompts. Prompts are also disabled when not in a TTY or when `CI` is set.
+- `--no-update-check` skips the automatic update check for one run.
+
+## Staying up to date
+
+The CLI makes a fast, cached, offline-safe check against npm for a newer published version. When one is available it prints `current -> latest`, lists any new templates, and asks whether to update during interactive runs. Checks are skipped in CI, when `NO_UPDATE_NOTIFIER=1` is set, when output is not a TTY, and when `--no-update-check` is passed.
+
+```sh
+init-proj update           # also: init-proj --update
+init-proj --check-update   # check only, do not install
+init-proj --no-update-check
+```
+
+`update` re-launches ephemeral invocations through the matching runner (`npx`, `pnpm dlx`, `bunx`) or upgrades global installs with `npm`, `pnpm`, `yarn`, or `bun`, then continues with your original arguments. If a global upgrade needs elevated permissions, the CLI prints the exact command to run manually.
 
 Project names may contain letters, numbers, hyphens, and underscores. Flutter additionally needs a valid Dart package name; hyphens are converted to underscores for it.
 
@@ -111,9 +131,16 @@ Manifest fields:
 
 ```json
 {
+  "name": "react-vite",
+  "displayName": "React + Vite",
   "framework": "React + Vite",
   "projectType": "frontend",
-  "languages": ["TypeScript", "JavaScript"],
+  "category": "frontend",
+  "languages": ["typescript", "javascript"],
+  "languageLabels": { "typescript": "TypeScript", "javascript": "JavaScript" },
+  "defaultLanguage": "typescript",
+  "packageManagers": ["npm", "pnpm", "yarn", "bun"],
+  "defaultPackageManager": "pnpm",
   "description": "React single-page app on Vite",
   "extends": "_shared",
   "exclude": ["Dockerfile"],
@@ -127,7 +154,8 @@ Manifest fields:
 }
 ```
 
-- `languages`: the supported languages; the first is the default. This is the compatibility rule.
+- `name`, `displayName`, `description`, `category`, `languages`, and `packageManagers` drive `--help`, `list`, the wizard, validation, and the published registry metadata without edits to `bin/index.js`.
+- `languages` uses lowercase slugs; `languageLabels` supplies the display names. `defaultLanguage` selects the default, and `defaultPackageManager` seeds the installer prompt.
 - `extends`: parent files, directories, and commands come first; `nextSteps` replaces the parent's list.
 - `exclude`: inherited paths to delete (for example, no Dockerfile for a mobile app).
 - `ecosystem`: `node` (default) or another value such as `dart`, which skips package-manager prompts and checks.
@@ -137,7 +165,13 @@ Manifest fields:
 - Store `.gitignore` as `_gitignore` and `.npmrc` as `_npmrc`; npm strips the real names from published packages and the engine restores them.
 - In YAML and JSX, quote placeholders (`'{{projectName}}'`) so Prettier cannot reshape them.
 
-To add a template, create a directory with `_structure.json` and layers. It appears in `--list` and in the wizard automatically.
+## Adding a template
+
+1. Create `templates/<new-template>/_structure.json` with the metadata fields above (at minimum `name`, `displayName`, `description`, `projectType`, `languages`, `languageLabels`, and `defaultLanguage`) and add its `files/` layers.
+2. Run `npm run sync:templates` to refresh `initProjTemplates`, then `node --test` (or `npm test`) to verify the new template is discovered and scaffolded.
+3. Push to `main`. `.github/workflows/publish.yml` runs the tests, syncs metadata, bumps the minor version when a new template is added (patch otherwise), publishes `@erga/init-proj` via npm OIDC Trusted Publishing, and existing CLI users are offered the update with the new template name.
+
+No edit to `bin/index.js` is needed: templates are discovered from the filesystem at runtime.
 
 ## Verification status
 
@@ -171,7 +205,18 @@ The CI workflow runs on pull requests and pushes to `main`: `npm run check` on N
 22, plus a packaging smoke test that inspects the `npm pack` tarball and runs the installed
 `init-proj` binary. Dependabot checks npm and GitHub Actions dependencies weekly.
 
-To publish, push a tag matching the version in `package.json` (for example, `v0.4.0`). The publish
-workflow verifies the tag, runs the checks, and publishes with npm provenance. Configure a repository
-secret named `NPM_TOKEN` with publish rights to `@erga/init-proj` before tagging; the workflow uses
-OIDC for provenance and does not store a token in the repository.
+Pushing to `main` with changes under `bin/`, `templates/`, `scripts/`, or `package.json` triggers
+`.github/workflows/publish.yml`. It runs `npm test`, syncs template metadata, bumps the version
+(minor for new templates, patch otherwise), and publishes `@erga/init-proj` with npm provenance
+through OIDC. The release commit is marked `[skip ci]`, tagged `v<version>`, and published as a
+GitHub Release. Release commits do not trigger another publish.
+
+One-time npm Trusted Publisher configuration (npmjs.com → package → Settings → Trusted Publisher):
+
+| Setting         | Value                     |
+| --------------- | ------------------------- |
+| Owner           | `Erga1`                   |
+| Repository      | `project_initializator`   |
+| Workflow file   | `publish.yml`             |
+
+No npm token is stored in the repository; the workflow requests `id-token: write` and uses GitHub Actions OIDC.

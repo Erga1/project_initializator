@@ -1,13 +1,20 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { after, test } = require('node:test');
 
 const {
+  checkForUpdates,
+  compareSemver,
+  detectEphemeralRunner,
   detectPackageManager,
+  diffNewTemplates,
   generateProject,
+  globalUpgradeCommand,
+  isUpdateCheckEnabled,
   languageSlug,
   listTemplates,
   loadConfig,
@@ -16,10 +23,13 @@ const {
   parseArgs,
   resolveLanguage,
   resolveStructure,
+  stripUpdateArgs,
+  updateTtlMs,
   validateTemplateLanguage,
 } = require('../bin/index.js');
 
 const cli = path.resolve(__dirname, '..', 'bin', 'index.js');
+const syncScript = path.resolve(__dirname, '..', 'scripts', 'sync-templates-meta.cjs');
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'init-proj-'));
 
 after(() => {
@@ -811,6 +821,12 @@ test('CLI lists templates with languages and rejects missing arguments without h
   }
   assert.match(list, /TypeScript, JavaScript/);
 
+  const listCommand = execFileSync(process.execPath, [cli, 'list'], {
+    encoding: 'utf8',
+    env: { ...process.env, INIT_PROJ_UPDATE_SKIP: '1', CI: 'true' },
+  });
+  assert.match(listCommand, /node-express/);
+
   assert.throws(
     () => execFileSync(process.execPath, [cli, '-y'], { encoding: 'utf8', stdio: 'pipe' }),
     /Command failed/,
@@ -996,4 +1012,233 @@ test('unsafe project names, unknown templates, and missing tools are rejected', 
     () => generateProject({ ...base, template: 'unknown', projectName: 'safe-name' }),
     /Unknown template/,
   );
+});
+
+test('a brand-new template directory is discovered, listed, validated, and scaffolded', () => {
+  const registry = path.join(temporaryRoot, 'dynamic-registry');
+  const shared = path.join(registry, '_shared');
+  const fragments = path.join(shared, 'fragments');
+  fs.mkdirSync(fragments, { recursive: true });
+  fs.writeFileSync(
+    path.join(shared, '_structure.json'),
+    JSON.stringify({
+      name: '_shared',
+      projectType: 'shared',
+      languages: ['javascript'],
+      languageLabels: { javascript: 'JavaScript' },
+      defaultLanguage: 'javascript',
+    }),
+  );
+  fs.writeFileSync(path.join(fragments, 'agent-rules.deep.md'), '# Agent Rules (deep)\n');
+  fs.writeFileSync(path.join(fragments, 'agent-rules.light.md'), '# Agent Rules (light)\n');
+
+  const demo = path.join(registry, 'demo-dynamic');
+  fs.mkdirSync(path.join(demo, 'files'), { recursive: true });
+  fs.writeFileSync(
+    path.join(demo, '_structure.json'),
+    JSON.stringify({
+      name: 'demo-dynamic',
+      displayName: 'Dynamic Demo',
+      description: 'A template added without touching the CLI',
+      category: 'cli',
+      projectType: 'cli',
+      languages: ['typescript'],
+      languageLabels: { typescript: 'TypeScript' },
+      defaultLanguage: 'typescript',
+      packageManagers: ['npm'],
+      defaultPackageManager: 'npm',
+    }),
+  );
+  fs.writeFileSync(
+    path.join(demo, 'files', 'README.md'),
+    '# {{projectName}}\n\nBuilt with {{languageName}}.\n',
+  );
+
+  const env = {
+    ...process.env,
+    INIT_PROJ_TEMPLATES_DIR: registry,
+    INIT_PROJ_UPDATE_SKIP: '1',
+    CI: 'true',
+  };
+  const help = execFileSync(process.execPath, [cli, '--help'], { encoding: 'utf8', env });
+  const list = execFileSync(process.execPath, [cli, '--list'], { encoding: 'utf8', env });
+  assert.match(help, /demo-dynamic - Dynamic Demo/);
+  assert.match(help, /languages: TypeScript \| package managers: npm/);
+  assert.match(list, /demo-dynamic/);
+
+  const cwd = fs.mkdtempSync(path.join(temporaryRoot, 'dynamic-scaffold-'));
+  execFileSync(
+    process.execPath,
+    [
+      cli,
+      'demo-dynamic',
+      'dynamic-app',
+      '--lang',
+      'ts',
+      '-y',
+      '--no-install',
+      '--no-git',
+    ],
+    { cwd, env, stdio: 'pipe' },
+  );
+  const readme = fs.readFileSync(path.join(cwd, 'dynamic-app', 'README.md'), 'utf8');
+  assert.match(readme, /# dynamic-app/);
+  assert.match(readme, /Built with TypeScript\./);
+
+  let failure;
+  try {
+    execFileSync(
+      process.execPath,
+      [cli, 'demo-dynamic', 'invalid-app', '--lang', 'dart', '-y', '--no-install'],
+      { cwd, env, stdio: 'pipe' },
+    );
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, 'an unsupported language must be rejected');
+  assert.match(String(failure.stderr), /does not support 'dart'/);
+});
+
+test('sync-templates-meta keeps initProjTemplates sorted and excludes private directories', () => {
+  const project = fs.mkdtempSync(path.join(temporaryRoot, 'sync-meta-'));
+  for (const name of ['_shared', 'alpha', 'zeta']) {
+    fs.mkdirSync(path.join(project, 'templates', name), { recursive: true });
+    fs.writeFileSync(
+      path.join(project, 'templates', name, '_structure.json'),
+      JSON.stringify({ name }),
+    );
+  }
+  fs.writeFileSync(
+    path.join(project, 'package.json'),
+    `${JSON.stringify({ name: 'fixture', initProjTemplates: ['stale'] }, null, 2)}\n`,
+  );
+
+  execFileSync(process.execPath, [syncScript, project], { stdio: 'pipe' });
+  assert.deepEqual(readJson(path.join(project, 'package.json')).initProjTemplates, [
+    'alpha',
+    'zeta',
+  ]);
+});
+
+test('semver comparison and template diff handle stable, patch, minor, and pre-release versions', () => {
+  assert.equal(compareSemver('0.4.0', '0.4.1'), -1);
+  assert.equal(compareSemver('0.4.0', '0.5.0'), -1);
+  assert.equal(compareSemver('1.0.0-beta.1', '1.0.0'), -1);
+  assert.equal(compareSemver('1.0.0', '1.0.0-beta.1'), 1);
+  assert.equal(compareSemver('1.2.3', '1.2.3'), 0);
+  assert.deepEqual(diffNewTemplates(['expo'], ['expo', 'zeta', 'alpha', 'zeta']), [
+    'alpha',
+    'zeta',
+  ]);
+  assert.equal(updateTtlMs({ INIT_PROJ_UPDATE_INTERVAL_MS: '1000' }), 1000);
+  assert.equal(updateTtlMs({}), 60 * 60 * 1000);
+});
+
+test('update checker is cached, offline-safe, and respects skip flags', async (t) => {
+  const server = http.createServer((request, response) => {
+    if (String(request.url).endsWith('/latest')) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({ version: '9.9.9', initProjTemplates: ['expo', 'brand-new'] }),
+      );
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const registryUrl = `http://127.0.0.1:${server.address().port}`;
+  const cacheFile = path.join(temporaryRoot, 'update-cache.json');
+  const first = await checkForUpdates({
+    currentVersion: '0.4.0',
+    localTemplates: ['expo'],
+    registryUrl,
+    cachePath: cacheFile,
+    now: 1_000_000,
+    env: {},
+  });
+  assert.equal(first.checked, true);
+  assert.equal(first.fromCache, false);
+  assert.equal(first.latestVersion, '9.9.9');
+  assert.equal(first.isNewer, true);
+  assert.deepEqual(first.newTemplates, ['brand-new']);
+  assert.equal(readJson(cacheFile).latestVersion, '9.9.9');
+
+  const cached = await checkForUpdates({
+    currentVersion: '0.4.0',
+    localTemplates: ['expo'],
+    registryUrl: 'http://127.0.0.1:1',
+    cachePath: cacheFile,
+    now: 1_000_000 + 1000,
+    env: {},
+  });
+  assert.equal(cached.checked, true);
+  assert.equal(cached.fromCache, true);
+  assert.equal(cached.latestVersion, '9.9.9');
+
+  const forced = await checkForUpdates({
+    currentVersion: '0.4.0',
+    localTemplates: ['expo'],
+    registryUrl: 'http://127.0.0.1:1',
+    cachePath: cacheFile,
+    force: true,
+    env: {},
+  });
+  assert.equal(forced.checked, false);
+
+  const offline = await checkForUpdates({
+    currentVersion: '0.4.0',
+    registryUrl: 'http://127.0.0.1:1',
+    cachePath: path.join(temporaryRoot, 'missing-update-cache.json'),
+    env: {},
+  });
+  assert.equal(offline.checked, false);
+  assert.deepEqual(offline.newTemplates, []);
+
+  assert.equal(isUpdateCheckEnabled({ noUpdateCheck: true }, {}, { isTTY: true }), false);
+  assert.equal(isUpdateCheckEnabled({}, { CI: 'true' }, { isTTY: true }), false);
+  assert.equal(isUpdateCheckEnabled({}, { NO_UPDATE_NOTIFIER: '1' }, { isTTY: true }), false);
+  assert.equal(isUpdateCheckEnabled({}, {}, { isTTY: false }), false);
+  assert.equal(isUpdateCheckEnabled({ checkUpdate: true }, {}, { isTTY: false }), true);
+  assert.equal(isUpdateCheckEnabled({ update: true }, { CI: 'true' }, { isTTY: true }), true);
+});
+
+test('self-update detects ephemeral runners and builds the right upgrade commands', () => {
+  assert.equal(
+    detectEphemeralRunner('/home/user/.npm/_npx/123/node_modules/.bin/init-proj', {}),
+    'npx',
+  );
+  assert.equal(
+    detectEphemeralRunner('/usr/local/bin/init-proj', {
+      npm_command: 'dlx',
+      npm_config_user_agent: 'pnpm/10.0.0 node/v24.0.0',
+    }),
+    'pnpm-dlx',
+  );
+  assert.equal(detectEphemeralRunner('/usr/local/bin/init-proj', {}), null);
+  assert.deepEqual(globalUpgradeCommand('@erga/init-proj', 'pnpm'), [
+    'pnpm',
+    'add',
+    '-g',
+    '@erga/init-proj@latest',
+  ]);
+  assert.deepEqual(stripUpdateArgs(['update', 'node-express', 'app', '-y', '--update']), [
+    'node-express',
+    'app',
+    '-y',
+  ]);
+});
+
+test('publish workflow uses npm OIDC trusted publishing without token secrets', () => {
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '..', '.github', 'workflows', 'publish.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /id-token: write/);
+  assert.match(workflow, /contents: write/);
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /npm publish --access public/);
+  assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
 });
