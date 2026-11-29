@@ -1,6 +1,6 @@
 {
   "name": "@erga/init-proj",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Configuration-driven project scaffolder: web, backend, and mobile templates with per-framework language rules",
   "license": "MIT",
   "repository": {
